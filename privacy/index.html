@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0a1e33">
+  <meta name="theme-color" content="#121315">
   <meta name="description" content="Read how Meshwake handles connection details, host access, optional sharing and data removal.">
   <title>Meshwake privacy policy</title>
   <link rel="canonical" href="https://7kylor.github.io/meshwake-host/privacy/">
   <link rel="icon" href="../assets/Logo.png">
   <link rel="apple-touch-icon" href="../assets/Logo.png">
-  <link rel="preload" href="../assets/SpaceGrotesk.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="../assets/Sora.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="../assets/style.css">
 </head>
 <body id="top">
@@ -25,22 +25,29 @@
       </div>
       <div class="lead">
         <div>
-          <h1>Meshwake privacy policy</h1>
-          <p><time datetime="2026-12-28">December 28, 2026</time></p>
+          <h1>Privacy policy</h1>
+          <p><time datetime="2026-12-28">Updated December 28, 2026</time></p>
         </div>
-        <img src="../assets/mesh.svg" width="414" height="193" alt="">
+        <img src="../assets/Signal.jpg" width="1254" height="1254" alt="">
       </div>
     </div>
   </header>
   <main class="wrap layout">
     <nav class="topics" aria-label="On this page">
+      <p aria-hidden="true">On this page</p>
       <a href="#device">On your device</a>
       <a href="#network">Network connections</a>
       <a href="#fleet">Tailscale and Fleet</a>
       <a href="#sharing">Optional sharing</a>
       <a href="#deletion">Retention and deletion</a>
       <a href="#questions">Questions</a>
-      <a class="contact" href="mailto:hello@taher.ai">Email support</a>
+      <a class="contact" href="mailto:hello@taher.ai">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="4.5" width="20" height="15" rx="3"/>
+          <path d="m3 6 8 6a1.7 1.7 0 0 0 2 0l8-6"/>
+        </svg>
+        Email support
+      </a>
     </nav>
     <article id="content" class="policy" tabindex="-1">
       <p>Meshwake connects your iPhone or iPad to computers and services you choose. You do not need a Meshwake account. The app has no advertising or analytics SDK and does not send your sessions, files or device inventory to the developer. The sample fleet uses simulated data on your device.</p>
@@ -58,7 +65,8 @@
         <h2>Tailscale and Fleet</h2>
         <p>You can read a Tailscale device directory through a computer over SSH or authorize read-only access to Tailscale’s API. Meshwake stores a local copy of the device list. Tailscale processes authentication and network information under its own privacy policy.</p>
         <p>For a live fleet, Tailscale Serve supplies your identity to the NodeHQ host you choose. Meshwake requests device names, addresses, operating systems and connection status. Where available, it also requests job details and model performance and usage figures. Wake requests identify the target device. A speed test asks the host to run a model benchmark.</p>
-        <p>Fleet tools open the host’s dashboard in a temporary web session. NodeHQ can record activity and retain files, clipboard entries and usage data on the host. Other authorized clients can read shared files and clips. The supplied NodeHQ server stores live clips as plain text. Marking a clip sensitive hides its preview. Anyone with dashboard access can reveal it. Pinning a clip removes its expiry timer.</p>
+        <p>Fleet tools open the host’s dashboard in a temporary web session. NodeHQ can record activity and retain files, clipboard entries and usage data on the host. Other authorized clients can read shared files and clips. The supplied NodeHQ server stores live clips as plain text.</p>
+        <p class="notice"><strong>Marking a clip sensitive hides its preview.</strong> Anyone with dashboard access can reveal it. Pinning a clip removes its expiry timer.</p>
       </section>
       <section id="sharing">
         <h2>Optional sharing</h2>

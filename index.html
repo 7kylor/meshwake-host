@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0a1e33">
+  <meta name="theme-color" content="#121315">
   <meta name="description" content="Set up SSH, screen sharing or a live fleet, troubleshoot your connection and contact Meshwake support.">
   <title>Meshwake support</title>
   <link rel="canonical" href="https://7kylor.github.io/meshwake-host/">
   <link rel="icon" href="./assets/Logo.png">
   <link rel="apple-touch-icon" href="./assets/Logo.png">
-  <link rel="preload" href="./assets/SpaceGrotesk.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="./assets/Sora.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="./assets/style.css">
 </head>
 <body id="top">
@@ -25,28 +25,35 @@
       </div>
       <div class="lead">
         <div>
-          <h1>Meshwake support</h1>
-          <p>Use Library to connect directly to a computer. Use Fleet to see devices through a private NodeHQ dashboard.</p>
+          <h1>Setup &amp; support</h1>
+          <p>Open <a href="#computer">Library</a> to connect to one computer. Use <a href="#fleet">Fleet</a> to monitor devices through your private NodeHQ dashboard.</p>
         </div>
-        <img src="./assets/mesh.svg" width="414" height="193" alt="">
+        <img src="./assets/Signal.jpg" width="1254" height="1254" alt="">
       </div>
     </div>
   </header>
   <main class="wrap layout">
     <nav class="topics" aria-label="On this page">
+      <p aria-hidden="true">On this page</p>
       <a href="#sample">Try the sample</a>
       <a href="#computer">Mac or Linux</a>
       <a href="#fleet">Connect a fleet</a>
       <a href="#troubleshooting">Troubleshooting</a>
       <a href="#remove">Remove a connection</a>
       <a href="#contact">Report a problem</a>
-      <a class="contact" href="mailto:hello@taher.ai">Email support</a>
+      <a class="contact" href="mailto:hello@taher.ai">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="4.5" width="20" height="15" rx="3"/>
+          <path d="m3 6 8 6a1.7 1.7 0 0 0 2 0l8-6"/>
+        </svg>
+        Email support
+      </a>
     </nav>
     <article id="content" class="help" tabindex="-1">
       <section id="sample">
         <h2>Start without a server</h2>
         <p>Unlock Meshwake with Face ID, Touch ID or your device passcode. If the device has no passcode, set one in Settings first.</p>
-        <p>Tap <strong>Explore sample fleet</strong>. Select a device to see its address, or tap <strong>Wake</strong> to try a simulated request. Open <strong>Fleet settings</strong> and choose <strong>Exit sample</strong> when you finish.</p>
+        <p>Tap <strong>Explore sample fleet</strong>. Select a device in the list to see its address. Try <strong>Wake</strong> on the offline computer or run the <strong>10-second speed test</strong> under Local AI. Both actions are simulated. Open <strong>Fleet settings</strong> and choose <strong>Exit sample</strong> when you finish.</p>
       </section>
       <section id="computer">
         <h2>Connect a Mac or Linux computer</h2>
@@ -60,9 +67,14 @@
       </section>
       <section id="fleet">
         <h2>Connect a live fleet</h2>
-        <p>Run the <a href="https://github.com/7kylor/meshwake-host">Meshwake host companion</a> (NodeHQ) in live mode on a computer you control. Allow your Tailscale login and share the dashboard privately with Tailscale Serve. Open <strong>Fleet → Connect a fleet</strong> for the NodeHQ setup guide.</p>
-        <p>Connect your iPhone or iPad to the same Tailscale network. Enter the HTTPS address from Serve with its port, if shown. Leave out credentials, tokens and paths. Tap <strong>Connect</strong>.</p>
-        <p>The terminal, screen controls, shared folder and clipboard in Fleet come from the NodeHQ host. Its settings determine whether a live shell and screen input are available. Use a dedicated shared folder. Anyone with dashboard access can read shared clips, including clips marked sensitive.</p>
+        <p>Open <strong>Fleet → Connect a fleet</strong> for the NodeHQ setup guide.</p>
+        <ol>
+          <li>Run the <a href="https://github.com/7kylor/meshwake-host">Meshwake host companion</a> (NodeHQ) in live mode on a computer you control.</li>
+          <li>Allow your Tailscale login and share the dashboard privately with Tailscale Serve. Connect your iPhone or iPad to the same Tailscale network.</li>
+          <li>Enter the HTTPS address from Serve with its port, if shown. Leave out credentials, tokens and paths. Tap <strong>Connect</strong>.</li>
+        </ol>
+        <p>The terminal, screen controls, shared folder and clipboard in Fleet come from the NodeHQ host. Its settings determine whether a live shell and screen input are available.</p>
+        <p class="notice"><strong>Use a dedicated shared folder.</strong> Anyone with dashboard access can read shared clips, including clips marked sensitive.</p>
         <p>For Blender renders or coding tasks, follow the <a href="https://github.com/7kylor/meshwake-host/blob/main/JOBS.md">Active jobs setup guide</a>. Everyone with dashboard access can see job titles and device names.</p>
       </section>
       <section id="troubleshooting">
@@ -93,7 +105,7 @@
         <p>In Library, touch and hold a computer and choose <strong>Remove Computer</strong>. For a fleet, choose <strong>Fleet settings → Forget this host</strong>. These steps leave files and running workspaces on the remote computer. Remove any public key you no longer use from the remote account.</p>
       </section>
       <section id="contact">
-        <h2>Reporting a problem</h2>
+        <h2>Report a problem</h2>
         <p>Email Meshwake support at <a href="mailto:hello@taher.ai">hello@taher.ai</a>.</p>
         <p>Include your device model, system version, the screen you were using and the exact error message. Redact names, host addresses, terminal output and private files. Never include passwords, private keys, API tokens or a profile export.</p>
       </section>
