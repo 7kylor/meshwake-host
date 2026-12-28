@@ -32,7 +32,7 @@ def test_live_qr_keeps_serve_port_and_uses_nodehq_device_fragment(live_share_url
     assert urls[2] == origin + "/#device=desktop"
     assert all(url.startswith(origin + "/#device=") for url in urls[:3])
     assert "192.0.2.10" not in urls[2]
-    assert urls[3] == "https://nodehq.apps.grok.bot/#device=workstation-a"
+    assert urls[3] == origin + "/?demo=1#device=workstation-a"
 
 
 def test_device_hash_focus_is_wired():

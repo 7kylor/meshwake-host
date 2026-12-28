@@ -79,7 +79,7 @@ def test_hosted_demo_is_public_read_only_and_sanitized(settings) -> None:
     }
     home = client.get("/", headers=headers)
     assert home.status_code == 200
-    assert "theme-glacier" in home.text
+    assert "theme-slate" in home.text
     meta = client.get("/api/meta", headers=headers).json()
     assert meta["demo_mode"] is True
     assert meta["read_only"] is True
@@ -121,7 +121,7 @@ def test_hosted_demo_imports_on_read_only_filesystem(monkeypatch: pytest.MonkeyP
         client = TestClient(create_app(cfg), base_url="https://nodehq.example")
         response = client.get("/", headers={"Host": "nodehq.example"})
         assert response.status_code == 200
-        assert "NodeHQ" in response.text
+        assert "Meshwake" in response.text
         assert client.get("/api/meta", headers={"Host": "nodehq.example"}).json()["read_only"] is True
     finally:
         tmp_path.chmod(0o755)

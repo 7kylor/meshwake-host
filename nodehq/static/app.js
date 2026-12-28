@@ -8,7 +8,7 @@ const state = {
   serverDemo: false,
   readOnly: false,
   demo: null,
-  themes: ["theme-glacier", "theme-slate", "theme-dusk"],
+  themes: ["theme-slate", "theme-glacier", "theme-dusk"],
   themeIdx: 0,
   ws: null,
   activeSession: "local-ai",
@@ -72,7 +72,7 @@ async function apiFetch(url, options) {
       const setup = res.status === 503 && body.detail === "No authentication credentials configured";
       const hint = setup ? "Run nodehq init on the host to configure access, or start the preview with NODEHQ_DEMO=1 NODEHQ_ALLOW_NO_AUTH=1 python -m nodehq."
         : auth ? "Open the Serve URL with an allowed Tailscale account and check access settings."
-        : "Check the NodeHQ service and its configuration, then reload.";
+        : "Check the Meshwake service and its configuration, then reload.";
       setRequestError(path, (auth ? "Access denied" : "Request failed") + " (" + res.status + "). " +
         (body.detail ? body.detail + ". " : "") + hint);
     } else if (res.ok) {
@@ -80,7 +80,7 @@ async function apiFetch(url, options) {
     }
     return res;
   } catch (error) {
-    setRequestError(path, "Connection failed. Check that NodeHQ is running and your device is connected, then reload.");
+    setRequestError(path, "Connection failed. Check that Meshwake is running and your device is connected, then reload.");
     throw error;
   }
 }
@@ -121,49 +121,15 @@ function syncDemoUI() {
 
 
 function chartPalette() {
-  if (document.body.classList.contains("theme-glacier")) {
-    return {
-      line: "#0066D6",
-      fill: "#007AFF",
-      dotStroke: "#ffffff",
-      grid: "rgba(11,27,51,0.12)",
-      axis: "#334155",
-      waiting: "#334155",
-      baseline: "#0369A1",
-      baselineText: "#075985",
-      direct: "#0066D6",
-      relay: "#0284C7",
-      labelBg: "rgba(255,255,255,0.92)",
-      labelText: "#0B1B33",
-      unlinked: "rgba(11,27,51,0.35)",
-      nodeFill: "rgba(255,255,255,0.88)",
-      nodeText: "#0B1B33",
-      nodeSub: "#334155",
-      online: "#10B981",
-      idle: "#0284C7",
-      offline: "#64748B",
-    };
-  }
+  const style = getComputedStyle(document.body);
+  const color = name => style.getPropertyValue("--" + name).trim();
   return {
-    line: "#6ee7b7",
-    fill: "#6ee7b7",
-    dotStroke: "#1b1428",
-    grid: "rgba(255,255,255,0.12)",
-    axis: "rgba(255,255,255,0.55)",
-    waiting: "rgba(255,255,255,0.6)",
-    baseline: "#fcd34d",
-    baselineText: "#fef3c7",
-    direct: "#6ee7b7",
-    relay: "#fcd34d",
-    labelBg: "rgba(16,12,28,0.82)",
-    labelText: "#fff",
-    unlinked: "rgba(255,255,255,0.25)",
-    nodeFill: "rgba(255,255,255,0.14)",
-    nodeText: "#fff",
-    nodeSub: "rgba(255,255,255,0.65)",
-    online: "#4ade80",
-    idle: "#fbbf24",
-    offline: "#9ca3af",
+    line: color("accent"), fill: color("accent"), dotStroke: color("panel"),
+    grid: color("line"), axis: color("dim"), waiting: color("dim"),
+    baseline: color("amber"), baselineText: color("amber"), direct: color("green"),
+    relay: color("amber"), labelBg: color("inner"), labelText: color("text"),
+    unlinked: color("line"), nodeFill: color("inner"), nodeText: color("text"),
+    nodeSub: color("dim"), online: color("green"), idle: color("amber"), offline: color("dim")
   };
 }
 
@@ -178,10 +144,21 @@ window.addEventListener("resize", () => {
   }, 120);
 });
 
+function applyTheme(index) {
+  document.body.classList.remove(...state.themes);
+  state.themeIdx = index;
+  document.body.classList.add(state.themes[index]);
+  document.querySelector('meta[name="theme-color"]').content = index === 1 ? "#F5F3ED" : "#121315";
+  const label = "Switch theme. Current theme " + ["Graphite", "Bone", "Dusk"][index];
+  for (const id of ["theme-cycle-btn", "mob-theme-btn"]) {
+    qs(id).title = label;
+    qs(id).setAttribute("aria-label", label);
+  }
+}
+
 function cycleTheme() {
-  document.body.classList.remove(state.themes[state.themeIdx]);
-  state.themeIdx = (state.themeIdx + 1) % state.themes.length;
-  document.body.classList.add(state.themes[state.themeIdx]);
+  applyTheme((state.themeIdx + 1) % state.themes.length);
+  try { localStorage.setItem("meshwake-theme", state.themes[state.themeIdx]); } catch { /* Private session. */ }
   if (state.lastLocalAI) {
     renderMintSpark(qs("side-spark-gen"), state.lastLocalAI.history || []);
     const perf = state.lastLocalAI.performance || {};
@@ -199,12 +176,14 @@ function switchTab(tabName) {
   state.activeTab = tabName;
   document.querySelectorAll("[data-tab]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.tab === tabName);
+    if (btn.dataset.tab === tabName) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
   });
   document.querySelectorAll(".tab-panel").forEach((panel) => {
     panel.classList.toggle("active", panel.dataset.panel === tabName);
   });
 
-  if (tabName === "connections") { fetchFleet(); fetchLocalAI(); fetchServices(); }
+  if (tabName === "connections") { fetchFleet(); fetchLocalAI(); fetchServices(); fetchJobs(); }
   if (tabName === "local-ai") fetchLocalAI();
   if (tabName === "constellation") fetchTopology();
   if (tabName === "terminal") ensureTerminalWS();
@@ -377,7 +356,7 @@ function focusDeviceFromHash() {
   document.querySelectorAll(".device-deeplink").forEach((el) => el.classList.remove("device-deeplink"));
   card.classList.add("device-deeplink");
   if (!card.hasAttribute("tabindex")) card.setAttribute("tabindex", "-1");
-  card.scrollIntoView({ block: "center", behavior: "smooth" });
+  card.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   card.focus({ preventScroll: true });
   lastFocusedDeviceHash = location.hash;
 }
@@ -410,6 +389,10 @@ function renderFleet(data) {
 
   const stars = readStars();
   const devices = [...(data.devices || [])];
+  const awake = devices.filter(d => d.status === "online").length;
+  qs("connections-sub").textContent = devices.length
+    ? awake + " of " + devices.length + " online" + (state.demo ? " · Sample fleet" : "")
+    : "No devices connected";
   const starred = (d) => stars.includes(d.id);
   const primary = devices.filter((d) => d.tier !== "other" || starred(d));
   const other = devices.filter((d) => d.tier === "other" && !starred(d));
@@ -428,7 +411,7 @@ function renderFleet(data) {
       '<button type="button" class="other-toggle glass-pill" id="other-nodes-toggle" aria-expanded="' + (open ? "true" : "false") + '">Other Tailnet Nodes <span>' + other.length + "</span></button>" +
       '<div class="other-grid"' + (open ? "" : " hidden") + ">" + other.map(paint).join("") + "</div></section>";
   }
-  if (!state.demo && (data.notice || !devices.length)) {
+  if ((!state.demo && data.notice) || !devices.length) {
     html = '<p class="glass-card empty-state">' + escapeHtml(data.notice || "No devices found. Check Tailscale on this host.") + "</p>" + html;
   }
   grid.innerHTML = html;
@@ -692,7 +675,7 @@ function renderLocalAI(data) {
         '<div class="thin-bar"><div class="thin-bar-fill" style="width:' + pct.toFixed(1) + '%"></div></div></div>'
       );
     })
-    .join("");
+    .join("") || '<p class="side-k">No active inference slots.</p>';
 
   const hw = data.hardware || {};
   qs("hw-host-label").textContent = hw.host || "Host telemetry";
@@ -900,7 +883,7 @@ function renderTopology(data) {
   const placed = layoutConstellation(data.nodes || []);
   const empty = qs("constellation-empty");
   empty.hidden = placed.length > 0;
-  empty.textContent = placed.length ? "" : data.notice || "No nodes to map. Check Tailscale on the NodeHQ host.";
+  empty.textContent = placed.length ? "" : data.notice || "No nodes to map. Check Tailscale on the Meshwake host.";
   svg.classList.toggle("hidden", !placed.length);
   qs("constellation-focus-card").hidden = !placed.length;
   const nodeMap = new Map(placed.map((n) => [n.id, n]));
@@ -1015,6 +998,13 @@ function renderTopology(data) {
   svg.innerHTML = defs + linesSvg + pillsSvg + nodesSvg;
 
   svg.querySelectorAll(".const-node").forEach((g) => {
+    g.setAttribute("role", "button");
+    g.setAttribute("tabindex", "0");
+    g.addEventListener("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      g.dispatchEvent(new MouseEvent("click"));
+    });
     g.addEventListener("click", () => {
       clearWolToast();
       const n = nodeMap.get(g.dataset.nodeId);
@@ -1089,7 +1079,7 @@ function renderServices(data) {
   if (qs("side-blender-title")) {
     qs("side-blender-title").textContent = frames ? "Blender · " + b.project : "Blender";
     qs("side-blender-sub").textContent = progress;
-    if (qs("job-blender-text")) qs("job-blender-text").textContent = progress;
+
     qs("side-blender-bar").style.width = Math.min(100, Number(b.percent || 0)) + "%";
   }
   if (qs("blender-project-title")) {
@@ -1143,6 +1133,33 @@ function renderServices(data) {
       });
     });
   }
+}
+
+// Work is reported by the host. Do not infer activity from an open terminal.
+async function fetchJobs() {
+  if (state.fetchingJobs) return;
+  state.fetchingJobs = true;
+  const message = qs("jobs-message");
+  const kinds = {blender: "job-blender", agent: "job-coding"};
+  try {
+    const response = await apiFetch(apiUrl("/api/jobs"));
+    if (!response.ok) throw new Error();
+    const { enabled, jobs } = await response.json();
+    if (!Array.isArray(jobs)) throw new Error();
+    for (const [kind, id] of Object.entries(kinds)) {
+      const group = jobs.filter(job => job.kind === kind);
+      const first = group[0];
+      qs(id).hidden = !first;
+      if (!first) continue;
+      const describe = job => (Number.isFinite(job.progress) ? Math.round(job.progress * 100) + "% · " : "") + job.title;
+      qs(id + "-text").textContent = describe(first) + (group.length > 1 ? " +" + (group.length - 1) : "");
+      qs(id).title = group.map(job => describe(job) + " on " + job.device).join("\n");
+    }
+    message.textContent = jobs.length ? "Active jobs" : enabled ? "No active jobs" : "Job reporting is off";
+  } catch {
+    for (const id of Object.values(kinds)) qs(id).hidden = true;
+    message.textContent = "Job status unavailable";
+  } finally { state.fetchingJobs = false; }
 }
 
 async function fetchServices() {
@@ -1359,7 +1376,7 @@ async function fetchFiles(relPath = "") {
   qs("files-count").textContent = entries.length + (entries.length === 1 ? " item" : " items");
   qs("files-list").innerHTML = entries
     .map((e) => '<button type="button" class="file-row ' + (state.selectedFile === e.path ? "active" : "") + '" data-path="' + escapeHtml(e.path) + '" data-dir="' + (e.is_dir ? "1" : "0") + '"><span>' + (e.is_dir ? "[dir] " : "") + escapeHtml(e.name) + '</span><span class="side-k">' + (e.is_dir ? "dir" : fmtBytes(e.size)) + "</span></button>")
-    .join("");
+    .join("") || '<p class="side-k">This folder is empty. Upload a file to get started.</p>';
   qs("files-list").querySelectorAll(".file-row").forEach((b) => {
     b.addEventListener("click", () => (b.dataset.dir === "1" ? fetchFiles(b.dataset.path) : fetchPreview(b.dataset.path)));
   });
@@ -1393,8 +1410,8 @@ function setScreenEnabled(enabled) {
   const card = qs("screen-unavailable");
   card.querySelector("strong").textContent = enabled ? "Live Screen Sharing not connected yet" : "Live screen control is disabled";
   card.querySelector("span").textContent = enabled
-    ? "Grant macOS Screen Recording permission to NodeHQ on this Mac, then press Refresh."
-    : "Set NODEHQ_ENABLE_SCREEN_CONTROL=1 on the host and restart NodeHQ to enable snapshots and pointer input.";
+    ? "Grant macOS Screen Recording permission to Meshwake on this Mac, then press Refresh."
+    : "Set NODEHQ_ENABLE_SCREEN_CONTROL=1 on the host and restart Meshwake to enable snapshots and pointer input.";
   if (!enabled) {
     const img = qs("screen-snapshot-img");
     if (img.dataset.blobUrl) URL.revokeObjectURL(img.dataset.blobUrl);
@@ -1594,8 +1611,8 @@ function focusConstellationNode(deviceId) {
 
 const DEVICE_TAB_INFO = {
   "local-ai": { title: "Live Local AI", sub: "Generation speed and estimated 24h savings" },
-  terminal: { title: "Host Terminal", sub: "Open a session on the NodeHQ host" },
-  files: { title: "Host Files & Clipboard", sub: "Open the NodeHQ host’s share" },
+  terminal: { title: "Host Terminal", sub: "Open a session on the Meshwake host" },
+  files: { title: "Host Files & Clipboard", sub: "Open the Meshwake host’s share" },
   screen: { title: "Screen & Trackpad", sub: "Live display & touch pointer bridge" },
   services: { title: "Services", sub: "Local service health and controls" },
 };
@@ -1660,7 +1677,7 @@ function setDeviceMenuHeader(d) {
   if (!d) {
     head.classList.add("hidden");
     qs("cmd-sheet").classList.remove("device-scoped");
-    if (title) title.textContent = "NodeHQ Quick Actions";
+    if (title) title.textContent = "Meshwake Quick Actions";
     qs("cmd-filter-input").placeholder = "Search devices, views, or actions...";
     return;
   }
@@ -1686,6 +1703,8 @@ function openDeviceMenu(deviceId) {
   qs("cmd-filter-input").value = "";
   setDeviceMenuHeader(d);
   renderCmdList();
+  document.querySelector(".deck-shell").inert = true;
+  document.querySelector(".mobile-bottom-nav").inert = true;
   qs("cmd-modal").classList.remove("hidden");
   focusCmdInput();
 }
@@ -1738,11 +1757,15 @@ function openCmdPalette() {
   cmdState.selectedIdx = 0;
   qs("cmd-filter-input").value = "";
   renderCmdList();
+  document.querySelector(".deck-shell").inert = true;
+  document.querySelector(".mobile-bottom-nav").inert = true;
   qs("cmd-modal").classList.remove("hidden");
   focusCmdInput();
 }
 
 function closeCmdPalette() {
+  document.querySelector(".deck-shell").inert = false;
+  document.querySelector(".mobile-bottom-nav").inert = false;
   cmdState.open = false;
   qs("cmd-modal").classList.add("hidden");
 }
@@ -1766,6 +1789,9 @@ async function setDemoMode(demo) {
 }
 
 async function init() {
+  let theme;
+  try { theme = localStorage.getItem("meshwake-theme"); } catch { /* Private session. */ }
+  applyTheme(Math.max(0, state.themes.indexOf(theme)));
   qs("connection-retry").addEventListener("click", () => location.reload());
   try {
     const meta = await apiFetch("/api/meta");
@@ -1798,7 +1824,7 @@ async function init() {
     applyLocalAIVisibility({ configured: config.local_ai_configured === true, label: config.local_llm_label });
     updateTerminalKeys(false);
   } catch {
-    if (!requestErrors.has("/api/meta")) setRequestError("/api/meta", "Invalid server metadata. Check the NodeHQ service and reload.");
+    if (!requestErrors.has("/api/meta")) setRequestError("/api/meta", "Invalid server metadata. Check the Meshwake service and reload.");
     qs("side-tailnet-meta").textContent = "Disconnected";
     qs("mode-label").textContent = "Disconnected";
     return;
@@ -1822,7 +1848,7 @@ async function init() {
   qs("mob-theme-btn").addEventListener("click", cycleTheme);
   qs("quick-upload-btn").addEventListener("click", () => switchTab("files"));
   qs("side-open-local-ai").addEventListener("click", () => switchTab("local-ai"));
-  qs("side-refresh-btn").addEventListener("click", () => { fetchFleet(); fetchLocalAI(); fetchServices(); });
+  qs("side-refresh-btn").addEventListener("click", () => { fetchFleet(); fetchLocalAI(); fetchServices(); fetchJobs(); });
   document.querySelectorAll(".view-switch-btn").forEach((btn) => {
     btn.addEventListener("click", () => setView(btn.dataset.view));
   });
@@ -1831,7 +1857,7 @@ async function init() {
     btn.classList.remove("spin");
     void btn.offsetWidth;
     btn.classList.add("spin");
-    fetchFleet(); fetchLocalAI(); fetchServices();
+    fetchFleet(); fetchLocalAI(); fetchServices(); fetchJobs();
   });
   document.querySelectorAll("#jobs-strip [data-jump]").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.jump));
@@ -1995,6 +2021,9 @@ async function init() {
     if (!state.localAIHidden && (state.activeTab === "connections" || state.activeTab === "local-ai")) fetchLocalAI();
     if (state.activeTab === "constellation") fetchTopology();
   }, 2500);
+  setInterval(() => {
+    if (state.activeTab === "connections" && !document.hidden) fetchJobs();
+  }, 5000);
 }
 
 window.addEventListener("hashchange", () => { lastFocusedDeviceHash = null; focusDeviceFromHash(); });

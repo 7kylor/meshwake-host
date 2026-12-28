@@ -3,34 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>NodeHQ · Connections &amp; Local AI</title>
+  <title>Meshwake · Fleet</title>
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png" />
   <link rel="manifest" href="/static/manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="NodeHQ" />
-  <meta name="theme-color" content="#0A84FF" />
-  <meta property="og:title" content="NodeHQ" />
-  <meta property="og:image" content="https://nodehq.apps.grok.bot/og.jpg" />
+  <meta name="apple-mobile-web-app-title" content="Meshwake" />
+  <meta name="theme-color" content="#121315" />
+  <meta property="og:title" content="Meshwake" />
+  <meta property="og:image" content="/og.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
+  <link rel="license" href="/static/OFL.txt" title="Sora font license" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body class="theme-glacier">
+<body class="theme-slate">
   <div class="wallpaper-layer" aria-hidden="true"></div>
 
   <div class="deck-shell">
-    <!-- Slim Apple-style Top Bar (Desktop) -->
+    <!-- Workspace controls -->
     <header class="topbar">
       <div class="topbar-left">
         <span class="brand-glyph" aria-hidden="true">
           <img src="/static/icon-192.png" alt="" class="brand-logo" width="22" height="22" />
         </span>
-        <span class="brand-name">NodeHQ</span>
+        <span class="brand-name">Meshwake</span>
       </div>
 
       <div class="topbar-right">
@@ -42,39 +43,41 @@
           <span class="status-dot dot-gray" id="tailnet-dot"></span>
           <span>Tailscale</span>
         </span>
-        <button type="button" class="top-pill mob-only-btn" id="mob-theme-btn">Theme</button>
-        <span class="top-clock mono" id="top-clock">--:--</span>
+        <button type="button" class="top-pill mob-only-btn" id="mob-theme-btn" aria-label="Switch theme">◐</button>
+        <span class="top-clock mono" aria-hidden="true" id="top-clock">--:--</span>
       </div>
     </header>
 
     <div class="deck-body">
-      <!-- Desktop Floating Frosted-Glass Left Icon Rail -->
-      <aside class="left-rail glass-pill" aria-label="NodeHQ Navigation">
-        <button class="rail-btn active" data-tab="connections" id="tab-btn-connections" title="Connections" aria-label="Connections">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+      <!-- Tool navigation -->
+      <aside class="left-rail glass-pill" aria-label="Meshwake Navigation">
+        <button class="rail-btn active" data-tab="connections" id="tab-btn-connections" title="Fleet" aria-label="Fleet">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Fleet</span>
         </button>
         <button class="rail-btn" data-tab="local-ai" id="tab-btn-local-ai" title="Live Local AI" aria-label="Live Local AI">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Local AI</span>
         </button>
-        <button class="rail-btn" data-tab="constellation" id="tab-btn-constellation" title="Tailnet Constellation" aria-label="Tailnet Constellation">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><line x1="6.7" y1="7.2" x2="10" y2="10.2"/><line x1="17.3" y1="7.2" x2="14" y2="10.2"/><line x1="6.7" y1="16.8" x2="10" y2="13.8"/><line x1="17.3" y1="16.8" x2="14" y2="13.8"/></svg>
+        <button class="rail-btn" data-tab="constellation" id="tab-btn-constellation" title="Mesh map" aria-label="Mesh map">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><line x1="6.7" y1="7.2" x2="10" y2="10.2"/><line x1="17.3" y1="7.2" x2="14" y2="10.2"/><line x1="6.7" y1="16.8" x2="10" y2="13.8"/><line x1="17.3" y1="16.8" x2="14" y2="13.8"/></svg><span>Mesh map</span>
         </button>
         <button class="rail-btn" data-tab="terminal" id="tab-btn-terminal" title="Terminal &amp; tmux" aria-label="Terminal">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg><span>Terminal</span>
         </button>
         <button class="rail-btn" data-tab="files" id="tab-btn-files" title="Files &amp; Clipboard" aria-label="Files">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Files</span>
         </button>
         <button class="rail-btn" data-tab="screen" id="tab-btn-screen" title="Screen &amp; Trackpad" aria-label="Screen">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>Screen</span>
         </button>
         <button class="rail-btn" data-tab="services" id="tab-btn-services" title="Services" aria-label="Services">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Services</span>
         </button>
       </aside>
 
       <!-- Main Stage -->
       <main class="stage">
+        <div class="boot" role="status">Connecting to the host…</div>
+        <noscript>Enable JavaScript to use the dashboard.</noscript>
         <div id="connection-error" class="connection-error" role="alert" hidden>
           <span id="connection-message"></span>
           <button type="button" class="pill-btn" id="connection-retry">Reload</button>
@@ -83,20 +86,20 @@
         <section class="tab-panel active" id="panel-connections" data-panel="connections">
           <div class="stage-header">
             <div>
-              <h1 class="hero-title">Connections</h1>
-              <p class="hero-sub" id="connections-sub">Your NodeHQ host and Tailscale peers</p>
+              <h1 class="hero-title">Fleet</h1>
+              <p class="hero-sub" id="connections-sub" role="status">Checking device status…</p>
             </div>
             <div class="hero-actions">
               <button type="button" class="circle-btn" id="refresh-btn" title="Refresh" aria-label="Refresh">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><polyline points="21 3 21 9 15 9"/></svg>
               </button>
-              <button type="button" class="circle-btn" id="theme-cycle-btn" title="Switch Wallpaper Theme" aria-label="Switch Wallpaper Theme">
+              <button type="button" class="circle-btn" id="theme-cycle-btn" title="Switch theme" aria-label="Switch theme">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="9.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="9.5" r="1.2" fill="currentColor"/><circle cx="9.5" cy="14.5" r="1.2" fill="currentColor"/></svg>
               </button>
               <button type="button" class="circle-btn cmd-trigger" id="cmd-open-btn" aria-haspopup="dialog" aria-controls="cmd-modal" title="Search &amp; Quick Actions (⌘K)" aria-label="Quick Actions">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
               </button>
-              <button type="button" class="circle-btn circle-btn-white" id="quick-upload-btn" title="NodeHQ Quick Upload" aria-label="NodeHQ Upload">
+              <button type="button" class="circle-btn circle-btn-white" id="quick-upload-btn" title="Upload a file" aria-label="Upload a file">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               </button>
             </div>
@@ -108,10 +111,26 @@
             <button type="button" class="view-switch-btn active" data-view="library" role="tab" aria-selected="true">Library</button>
           </div>
 
-          <div class="connections-layout">
-            <div class="device-grid" id="fleet-grid"></div>
+          <div class="jobs-strip glass-pill" id="jobs-strip" aria-label="Activity">
+            <span id="jobs-message" class="side-k" role="status">Checking jobs…</span>
+            <button type="button" class="job-chip" id="job-blender" hidden data-jump="services">
+              <span class="job-k">Blender</span>
+              <strong id="job-blender-text">—</strong>
+            </button>
+            <button type="button" class="job-chip" id="job-coding" hidden data-jump="terminal">
+              <span class="job-k">Coding agent</span>
+              <strong id="job-coding-text">Open terminal</strong>
+            </button>
+            <button type="button" class="job-chip" id="job-local-ai" data-jump="local-ai">
+              <span class="job-k">Local AI</span>
+              <strong id="job-local-ai-text">-- tok/s</strong>
+            </button>
+          </div>
 
-            <!-- Desktop Right Frosted Glass Panel (Tailscale & Live Local AI + Blender + Quick Actions) -->
+          <div class="connections-layout">
+            <div class="device-grid" id="fleet-grid"><p class="empty-state" role="status">Checking your fleet…</p></div>
+
+            <!-- Network and telemetry -->
             <aside class="right-column">
               <article class="glass-card side-panel">
                 <div class="side-panel-head">
@@ -124,7 +143,7 @@
                   </div>
                   <div class="side-head-btns">
                     <button type="button" class="mini-circle-btn" id="side-refresh-btn" title="Refresh Telemetry" aria-label="Refresh">↻</button>
-                    <button type="button" class="pill-btn" id="side-open-local-ai">Open ↗</button>
+                    <button type="button" class="pill-btn" id="side-open-local-ai">Local AI ↗</button>
                   </div>
                 </div>
 
@@ -140,7 +159,7 @@
                       <div class="side-v mono" id="side-gen-tps">-- tok/s</div>
                     </div>
                     <div>
-                      <div class="side-k">Draft Accept</div>
+                      <div class="side-k">Draft acceptance</div>
                       <div class="side-v mono" id="side-draft-pct">--%</div>
                     </div>
                   </div>
@@ -153,16 +172,16 @@
                 <!-- 24h Local Economics Block -->
                 <div class="side-metric-block" id="side-local-ai-savings">
                   <div class="side-row-head">
-                    <span class="side-peer"><span class="status-dot dot-green"></span><strong>24h Local Savings</strong></span>
+                    <span class="side-peer"><span class="status-dot dot-green"></span><strong>Last 24 hours</strong></span>
                     <span class="side-tag" id="side-savings-badge">—</span>
                   </div>
                   <div class="side-two-col">
                     <div>
-                      <div class="side-k">Cloud $ Saved</div>
+                      <div class="side-k">Est. savings</div>
                       <div class="side-v mono accent-mint" id="side-saved-usd">—</div>
                     </div>
                     <div>
-                      <div class="side-k">Local Tokens</div>
+                      <div class="side-k">Local tokens</div>
                       <div class="side-v mono" id="side-tokens-24h">—</div>
                     </div>
                   </div>
@@ -171,7 +190,7 @@
                 <!-- Compact Model Switcher + Throughput Test -->
                 <div class="side-controls" id="side-local-ai-controls">
                   <select id="side-model-select" disabled class="glass-select" aria-label="Active local model"></select>
-                  <button type="button" class="pill-btn pill-btn-mint" id="side-speedtest-btn">Run Throughput Test</button>
+                  <button type="button" class="pill-btn pill-btn-mint" id="side-speedtest-btn">Run 10s speed test</button>
                 </div>
                 <div class="side-speed-result mono hidden" id="side-speed-result"></div>
               </article>
@@ -191,26 +210,12 @@
               <button type="button" class="glass-card side-pill-card" id="side-constellation-card">
                 <span class="pill-icon pill-icon-mint" aria-hidden="true">⌘</span>
                 <div class="pill-card-body">
-                  <strong>Tailnet Constellation</strong>
+                  <strong>Mesh map</strong>
                   <span class="side-k">Live mesh map, WoL &amp; Quick Actions</span>
                 </div>
                 <span class="chevron" aria-hidden="true">›</span>
               </button>
             </aside>
-          </div>
-          <div class="jobs-strip glass-pill" id="jobs-strip" aria-label="Active jobs">
-            <button type="button" class="job-chip" id="job-blender" data-blender hidden data-jump="services">
-              <span class="job-k">Blender</span>
-              <strong id="job-blender-text">—</strong>
-            </button>
-            <button type="button" class="job-chip" id="job-coding" data-jump="terminal">
-              <span class="job-k">Coding</span>
-              <strong id="job-coding-text">Open terminal</strong>
-            </button>
-            <button type="button" class="job-chip" id="job-local-ai" data-jump="local-ai">
-              <span class="job-k">Local AI</span>
-              <strong id="job-local-ai-text">-- tok/s</strong>
-            </button>
           </div>
         </section>
 
@@ -227,7 +232,7 @@
             </div>
             <div class="hero-actions">
               <select id="local-ai-model-select" disabled class="glass-select" aria-label="Switch local model"></select>
-              <button type="button" class="pill-btn pill-btn-mint" id="run-speedtest-btn">Run Throughput Test</button>
+              <button type="button" class="pill-btn pill-btn-mint" id="run-speedtest-btn">Run 10s speed test</button>
             </div>
           </div>
 
@@ -241,22 +246,22 @@
 
           <div class="kpi-grid">
             <article class="glass-card kpi-card">
-              <span class="side-k">Generation Speed</span>
+              <span class="side-k">Generation speed</span>
               <div class="kpi-num-row"><span class="kpi-num mono accent-mint" id="kpi-gen-tps">--</span><span class="side-k">tok/s</span></div>
               <span class="side-k mono" id="kpi-speedup"></span>
             </article>
             <article class="glass-card kpi-card">
-              <span class="side-k">Speculative Draft Accept</span>
+              <span class="side-k">Draft acceptance</span>
               <div class="kpi-num-row"><span class="kpi-num mono" id="kpi-draft-pct">—</span></div>
               <span class="side-k mono" id="kpi-draft-counts">-- / -- draft tokens</span>
             </article>
             <article class="glass-card kpi-card">
-              <span class="side-k">Prompt Eval</span>
+              <span class="side-k">Prompt processing</span>
               <div class="kpi-num-row"><span class="kpi-num mono" id="kpi-prompt-tps">--</span><span class="side-k">tok/s</span></div>
               <span class="side-k mono" id="kpi-ttft"></span>
             </article>
             <article class="glass-card kpi-card">
-              <span class="side-k">Context Window</span>
+              <span class="side-k">Context window</span>
               <div class="kpi-num-row"><span class="kpi-num mono" id="kpi-ctx-pct">--</span><span class="side-k">%</span></div>
               <div class="thin-bar"><div class="thin-bar-fill" id="kpi-ctx-bar" style="width:0%"></div></div>
               <span class="side-k mono" id="kpi-ctx-tokens">—</span>
@@ -268,8 +273,8 @@
             <article class="glass-card" id="savings-card">
               <div class="card-head-row">
                 <div>
-                  <span class="side-k">24H LOCAL ECONOMICS · SQLITE</span>
-                  <div class="kpi-num-row"><span class="kpi-num mono accent-mint" id="savings-usd">—</span><span class="side-k">Cloud API $ Saved</span></div>
+                  <span class="side-k">Last 24 hours</span>
+                  <div class="kpi-num-row"><span class="kpi-num mono accent-mint" id="savings-usd">—</span><span class="side-k">estimated savings</span></div>
                 </div>
                 <span class="glass-badge" id="savings-mode-badge">—</span>
               </div>
@@ -284,12 +289,12 @@
             <article class="glass-card" id="speedtest-card">
               <div class="card-head-row">
                 <div>
-                  <span class="side-k">GENERATION THROUGHPUT</span>
+                  <span class="side-k">Speed test</span>
                   <h2 class="card-h2" id="speedtest-headline">Ready to benchmark</h2>
                 </div>
                 <span class="glass-badge badge-mint" id="speedtest-badge">Idle</span>
               </div>
-              <p class="side-k mono" id="speedtest-meta">Click "Run Throughput Test" to measure peak, average, prefill &amp; speculative draft acceptance.</p>
+              <p class="side-k mono" id="speedtest-meta">Measure average and peak speed, prompt processing and draft acceptance.</p>
               <div class="speed-bars" id="speedtest-bars"></div>
             </article>
           </div>
@@ -297,7 +302,7 @@
           <article class="glass-card">
             <div class="card-head-row">
               <div>
-                <h2 class="card-h2">Rolling Generation Throughput</h2>
+                <h2 class="card-h2">Generation history</h2>
               </div>
               <div class="mono side-k" id="chart-stats-row">Min <strong id="chart-min">--</strong> · Avg <strong id="chart-avg">--</strong> · Peak <strong id="chart-max">--</strong></div>
             </div>
@@ -308,14 +313,14 @@
 
           <div class="two-col-grid">
             <article class="glass-card">
-              <h2 class="card-h2">Active Inference Slots</h2>
+              <h2 class="card-h2">Inference slots</h2>
               <p class="side-k" id="slots-summary">—</p>
               <div class="stack-list" id="slot-list"></div>
             </article>
             <article class="glass-card">
               <div class="card-head-row">
                 <div>
-                  <h2 class="card-h2">Host Hardware Telemetry</h2>
+                  <h2 class="card-h2">Host hardware</h2>
                   <p class="side-k" id="hw-host-label">Non-root host telemetry</p>
                 </div>
                 <span class="glass-badge" id="hw-source-badge">—</span>
@@ -329,8 +334,8 @@
         <section class="tab-panel" id="panel-constellation" data-panel="constellation">
           <div class="stage-header">
             <div>
-              <h1 class="hero-title">Tailnet Constellation</h1>
-              <p class="hero-sub">Live peer topology, Direct vs DERP relay paths &amp; rolling ping sparklines</p>
+              <h1 class="hero-title">Mesh map</h1>
+              <p class="hero-sub">Inspect direct connections, relays and latency.</p>
             </div>
             <div class="hero-actions">
               <button type="button" class="pill-btn pill-btn-mint hidden" id="wol-device-btn">Wake device (WoL)</button>
@@ -339,12 +344,12 @@
 
           <article class="glass-card constellation-card">
             <p id="constellation-empty" class="empty-state" role="status" hidden></p>
-            <svg id="constellation-svg" class="constellation-svg" viewBox="0 0 920 540" role="img" aria-label="Animated Tailnet Constellation Map"></svg>
+            <svg id="constellation-svg" class="constellation-svg" viewBox="0 0 920 540" role="img" aria-label="Animated Mesh map Map"></svg>
           </article>
 
           <div class="two-col-grid">
             <article class="glass-card">
-              <h2 class="card-h2">Active Links &amp; Ping Sparklines</h2>
+              <h2 class="card-h2">Connections and latency</h2>
               <div class="stack-list" id="constellation-links-list"></div>
             </article>
             <article class="glass-card" id="constellation-focus-card">
@@ -364,7 +369,7 @@
                 <span class="glass-badge" id="term-ws-badge">Disconnected</span>
               </div>
               <h1 class="hero-title">Host Terminal</h1>
-              <p class="hero-sub">Run commands on the NodeHQ host.</p>
+              <p class="hero-sub">Run commands on the Meshwake host.</p>
             </div>
           </div>
 
@@ -405,7 +410,7 @@
               <div class="term-target mono" id="term-active-label" role="status">No session attached</div>
               <form class="term-input-form" id="term-input-form">
                 <span class="accent-mint mono">$</span>
-                <input type="text" id="term-input" class="term-input mono" placeholder="Type a command (try help)" autocomplete="off" aria-label="Terminal command" />
+                <input type="text" id="term-input" class="term-input mono" placeholder="Enter command" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Terminal command" />
                 <button type="submit" class="pill-btn pill-btn-mint">Run</button>
               </form>
             </div>
@@ -456,7 +461,7 @@
               <article class="glass-card">
                 <div class="card-head-row">
                   <div>
-                    <h2 class="card-h2">NodeHQ Upload</h2>
+                    <h2 class="card-h2">Upload a file</h2>
                     <p class="side-k">Chunked upload with SHA-256 verification</p>
                   </div>
                   <span class="glass-badge badge-mint" id="upload-status-badge">Ready</span>
@@ -493,7 +498,7 @@
                     <h2 class="card-h2">Shared Files</h2>
                     <span class="side-k mono" id="files-count">0 items</span>
                   </div>
-                  <div class="file-list" id="files-list"></div>
+                  <div class="file-list" id="files-list"><p class="side-k" role="status">Loading shared files…</p></div>
                 </div>
                 <div class="glass-card">
                   <div class="card-head-row">
@@ -531,8 +536,8 @@
                 <span id="screen-transport">—</span>
               </div>
               <div class="screen-frame-wrap">
-                <img id="screen-snapshot-img" class="screen-img" alt="NodeHQ host display" />
-                <div id="screen-unavailable" class="screen-unavailable hidden" role="status"><strong>Live Screen Sharing not connected yet</strong><span>Grant macOS Screen Recording permission to NodeHQ on this Mac, then press Refresh.</span></div>
+                <img id="screen-snapshot-img" class="screen-img" alt="Meshwake host display" />
+                <div id="screen-unavailable" class="screen-unavailable hidden" role="status"><strong>Live Screen Sharing not connected yet</strong><span>Grant macOS Screen Recording permission to Meshwake on this Mac, then press Refresh.</span></div>
               </div>
             </article>
 
@@ -568,7 +573,7 @@
           <article class="glass-card" id="blender-hero-card" data-blender hidden>
             <div class="card-head-row">
               <div>
-                <span class="side-k">BLENDER RENDER MONITOR · READ-ONLY</span>
+                <span class="side-k">Render progress</span>
                 <h2 class="card-h2" id="blender-project-title">Blender Render</h2>
               </div>
               <span class="glass-badge badge-mint" id="blender-status-badge">—</span>
@@ -592,7 +597,7 @@
 
   <!-- Mobile bottom navigation: labeled, one-tap access to every view -->
   <nav class="mobile-bottom-nav glass-pill" aria-label="Mobile navigation">
-    <button type="button" class="mob-nav-btn active" data-tab="connections"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Home</span></button>
+    <button type="button" class="mob-nav-btn active" data-tab="connections"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Fleet</span></button>
     <button type="button" class="mob-nav-btn" data-tab="local-ai"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Local AI</span></button>
     <button type="button" class="mob-nav-btn" data-tab="constellation"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/></svg><span>Map</span></button>
     <button type="button" class="mob-nav-btn" data-tab="screen" id="mob-nav-trackpad"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>Trackpad</span></button>
@@ -612,11 +617,11 @@
         <div class="cmd-device-meta mono" id="cmd-device-meta"></div>
       </div>
       <div class="cmd-header">
-        <span id="cmd-dialog-title" class="sr-only">NodeHQ Quick Actions</span>
-        <input type="text" id="cmd-filter-input" class="cmd-input" placeholder="Search devices, views, or actions..." autocomplete="off" aria-label="Filter quick actions" />
+        <span id="cmd-dialog-title" class="sr-only">Meshwake Quick Actions</span>
+        <input type="text" id="cmd-filter-input" class="cmd-input" placeholder="Find a device, tool or action" autocomplete="off" aria-label="Filter quick actions" />
         <button type="button" class="cmd-close-btn" id="cmd-close-btn" aria-label="Close">Esc</button>
       </div>
-      <div class="cmd-list" id="cmd-list" role="listbox" aria-label="Quick actions"></div>
+      <div class="cmd-list" id="cmd-list" role="group" aria-label="Quick actions"></div>
       <div class="cmd-footer mono">
         <span>↑↓ Navigate</span>
         <span>↵ Run</span>

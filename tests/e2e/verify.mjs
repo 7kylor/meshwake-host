@@ -96,7 +96,7 @@ async function verifyQR(page, theme) {
   const {width, height} = page.viewportSize();
   const trigger = page.getByRole("button", {name: "Show QR code for Mac Studio"});
   const dialog = page.getByRole("dialog", {name: "Share Mac Studio"});
-  const expected = "https://nodehq.apps.grok.bot/#device=workstation";
+  const expected = BASE_URL + "/?demo=1#device=workstation";
   assert.equal(await page.locator("#fleet-grid [data-device-id] .hw-qr").count(), 6);
   assert.equal(await page.locator(".other-grid .hw-qr").count(), 2);
   await trigger.click();
@@ -176,7 +176,7 @@ try {
   assert.equal(await page.textContent("#mode-label"), "Demo");
   assert.ok(await page.locator("#mode-dot.dot-amber").count());
   assert.ok(await page.locator("#tailnet-dot.dot-amber").count());
-  assert.ok(title.includes("NodeHQ"), `Expected NodeHQ title, got ${title}`);
+  assert.ok(title.includes("Meshwake"), `Expected Meshwake title, got ${title}`);
   assert.ok((await page.textContent("#fleet-grid")).includes("Alienware R7"));
   assert.ok((await page.textContent("#fleet-grid")).includes("Mac Studio"));
   assert.ok((await page.textContent("#fleet-grid")).includes("Workstation PC"));
@@ -184,9 +184,12 @@ try {
   await assertNoHorizontalOverflow(page, "connections-1440x900");
   await screenshot(page, "v2-connections-home-1440x900.png");
   await screenshot(page, "v21-library-1440x900.png");
-  await verifyQR(page, "glacier");
+  await verifyQR(page, "slate");
   assert.equal(await page.getAttribute("#fleet-grid", "data-view"), "library");
   assert.ok(await page.locator("#jobs-strip").isVisible());
+  await page.getByText("64% · Studio render", { exact: true }).waitFor();
+  await page.getByText("Running tests", { exact: true }).waitFor();
+  assert.ok(await page.evaluate(() => document.fonts.check("600 18px Sora")));
   assert.ok(await page.locator("#refresh-btn").isVisible());
   await page.click('.view-switch-btn[data-view="live"]');
   await page.waitForSelector(".hw-live");
@@ -200,9 +203,9 @@ try {
   assert.ok(await page.locator('[data-device-id="workstation"] [data-jump="terminal"]').isVisible());
   await assertNoHorizontalOverflow(page, "live-1440x900");
   await screenshot(page, "v21-live-1440x900.png");
-  for (const theme of ["glacier", "slate", "dusk"]) {
+  for (const theme of ["slate", "glacier", "dusk"]) {
     await page.waitForSelector("body.theme-" + theme);
-    if (theme !== "glacier") await verifyQR(page, theme);
+    if (theme !== "slate") await verifyQR(page, theme);
     await screenshot(page, "desktop-metrics-" + theme + ".png");
     await page.click("#theme-cycle-btn");
   }
@@ -290,9 +293,9 @@ try {
   await page.waitForFunction(() => document.querySelector("#upload-feedback").textContent === "Quota exhausted");
   await page.evaluate(() => { delete File.prototype.arrayBuffer; delete File.prototype.slice; });
   await page.unroute("**/api/files/upload/init?*");
-  await page.fill("#clipboard-input", "NodeHQ v2 synced snippet");
+  await page.fill("#clipboard-input", "Meshwake v2 synced snippet");
   await page.click("#clipboard-push-btn");
-  await page.waitForFunction(() => document.getElementById("clipboard-history")?.textContent?.includes("NodeHQ v2 synced snippet"));
+  await page.waitForFunction(() => document.getElementById("clipboard-history")?.textContent?.includes("Meshwake v2 synced snippet"));
   await assertNoHorizontalOverflow(page, "files-1440x900");
   await screenshot(page, "v2-files-clipboard-1440x900.png");
 
@@ -301,7 +304,7 @@ try {
   await page.waitForSelector("#panel-services.active");
   await page.waitForSelector("#blender-hero-card");
   assert.ok((await page.textContent("#panel-services")).includes("Blender") || (await page.textContent("#blender-project-title")).length > 0);
-  assert.ok(await page.evaluate(() => document.body.classList.contains("theme-glacier")), "Services view should stay on Glacier");
+  assert.ok(await page.evaluate(() => document.body.classList.contains("theme-slate")), "Services view should stay on Graphite");
   await assertNoHorizontalOverflow(page, "services-1440x900");
   await screenshot(page, "v2-services-blender-1440x900.png");
 
@@ -490,7 +493,7 @@ try {
   await screenshot(mPage, "v21-library-390x844.png");
   assert.ok(await mPage.locator("#demo-toggle").isVisible());
   assert.ok(await mPage.locator("#refresh-btn").isVisible());
-  for (const theme of ["glacier", "slate", "dusk"]) {
+  for (const theme of ["slate", "glacier", "dusk"]) {
     await mPage.waitForSelector("body.theme-" + theme);
     await verifyQR(mPage, theme);
     await screenshot(mPage, "mobile-header-" + theme + ".png");
@@ -579,7 +582,7 @@ try {
   assert.equal(mErrors.length, 0, `Mobile page errors: ${mErrors.join("; ")}`);
   await mobileCtx.close();
 
-  console.log("NodeHQ desktop and mobile browser checks passed.");
+  console.log("Meshwake desktop and mobile browser checks passed.");
 } finally {
   try { await browser?.close(); }
   finally {

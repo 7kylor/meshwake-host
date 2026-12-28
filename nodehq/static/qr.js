@@ -281,7 +281,12 @@ export function shareUrlForDevice(device, { demo, serverDemo, readOnly, origin }
   const id = /@|[?&][^#]*=|(?:^|#)token=|:\/\//.test(rawId) ? "device" : rawId;
   if (demo || serverDemo || readOnly) {
     const slug = id.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    return "https://nodehq.apps.grok.bot/#device=" + (slug || "device");
+    const fragment = "/?demo=1#device=" + (slug || "device");
+    try {
+      const source = new URL(origin);
+      if (["https:", "http:"].includes(source.protocol)) return source.origin + fragment;
+    } catch { /* A missing origin yields a local link. */ }
+    return fragment;
   }
   // Live and Tailscale Serve links stay on the dashboard origin that is open now.
   // That origin keeps a non-default port such as :8840. A peer hostname or LAN

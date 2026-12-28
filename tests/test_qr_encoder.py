@@ -146,5 +146,5 @@ def test_share_urls(share_urls):
         assert "mac-studio.example.tailnet.ts.net" not in url
         assert "100.64.10.10" not in url
     for url in share_urls[5:]:
-        assert re.fullmatch(r"https://nodehq\.apps\.grok\.bot/#device=[a-z0-9-]+", url)
+        assert re.fullmatch(r"https://example\.test/\?demo=1#device=[a-z0-9-]+", url)
         assert url.endswith("#device=workstation-a")

@@ -175,16 +175,20 @@ def _serve_setup_page(cfg: Settings) -> str:
         safe = html.escape(serve_url, quote=True)
         target = f'<p>Open <a href="{safe}">{safe}</a> from a device signed in to your tailnet.</p>'
     else:
-        target = "<p>Open the HTTPS address printed by Serve. Keep the NodeHQ port in that address.</p>"
+        target = "<p>Open the HTTPS address printed by Serve. Keep the Meshwake port in that address.</p>"
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NodeHQ · Open the Serve URL</title></head>
+<title>Meshwake · Host setup</title>
+<style>
+body {{ background:#121315; color:#f5f3ed; max-width:38rem; margin:12vh auto; padding:0 1.5rem; font:1rem/1.55 system-ui }}
+h1 {{ letter-spacing:-.04em }} a {{ color:#ff895b }} code {{ display:block; margin:.5rem 0; padding:1rem; background:#1d1e21; border-left:3px solid #ff692d; overflow-wrap:anywhere }}
+</style></head>
 <body>
-<h1>NodeHQ is running</h1>
-<p>This live dashboard is opened through Tailscale Serve, which adds your Tailscale identity. A direct loopback visit does not include that identity, so the dashboard itself is not shown here.</p>
-<p>In another terminal, run <code>tailscale serve --bg --https={int(port)} http://127.0.0.1:{int(port)}</code>.</p>
+<h1>Meshwake is running</h1>
+<p>Open the dashboard through Tailscale Serve so this host can verify your identity.</p>
+<p>In another terminal, run <code>tailscale serve --bg --https={int(port)} http://127.0.0.1:{int(port)}</code></p>
 {target}
-<p>For a local preview without Tailscale, stop this server and start <code>NODEHQ_DEMO=1 NODEHQ_ALLOW_NO_AUTH=1 nodehq</code>.</p>
+<p>For a local preview without Tailscale, stop this server and start <code>NODEHQ_DEMO=1 NODEHQ_ALLOW_NO_AUTH=1 nodehq</code></p>
 </body></html>"""
 
 
@@ -895,7 +899,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return HTMLResponse(await asyncio.to_thread(_serve_setup_page, cfg))
         index_path = STATIC_DIR / "index.html"
         if not index_path.exists():
-            return HTMLResponse("<h1>NodeHQ</h1><p>Frontend not built.</p>")
+            return HTMLResponse("<h1>Meshwake</h1><p>Frontend not built.</p>")
         return HTMLResponse(index_path.read_text(encoding="utf-8"))
 
     return app

@@ -1,10 +1,10 @@
 {
-  "name": "NodeHQ",
-  "short_name": "NodeHQ",
+  "name": "Meshwake",
+  "short_name": "Meshwake",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#EAF3FF",
-  "theme_color": "#0A84FF",
+  "background_color": "#121315",
+  "theme_color": "#121315",
   "icons": [
     {
       "src": "/static/icon-192.png",

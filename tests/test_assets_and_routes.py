@@ -29,7 +29,7 @@ class PageAssets(HTMLParser):
 
 def local_path(reference, base="/"):
     url = urlsplit(urljoin(base, reference))
-    if url.scheme not in {"", "https", "http"} or (url.netloc and url.netloc != "nodehq.apps.grok.bot"):
+    if url.scheme not in {"", "https", "http"} or url.netloc:
         return None
     return unquote(url.path)
 
@@ -94,6 +94,8 @@ def test_assets_and_routes(client):
             ".svg": ({"image/svg+xml"}, b"<svg"),
             ".ico": ({"image/x-icon", "image/vnd.microsoft.icon"}, b"\0\0\1\0"),
             ".js": ({"application/javascript", "text/javascript"}, b""),
+            ".ttf": ({"font/ttf", "application/x-font-ttf", "application/octet-stream"}, b"\x00\x01\x00\x00"),
+            ".txt": ({"text/plain"}, b"Copyright"),
             ".css": ({"text/css"}, b""),
             ".html": ({"text/html"}, b"<!DOCTYPE html>"),
             ".webmanifest": ({"application/manifest+json", "application/json"}, b"{"),
