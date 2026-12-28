@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1e33">
+  <meta name="description" content="Set up SSH, screen sharing or a live fleet, troubleshoot your connection and contact Meshwake support.">
+  <title>Meshwake support</title>
+  <link rel="canonical" href="https://7kylor.github.io/meshwake-host/">
+  <link rel="icon" href="./assets/Logo.png">
+  <link rel="apple-touch-icon" href="./assets/Logo.png">
+  <link rel="preload" href="./assets/SpaceGrotesk.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./assets/style.css">
+</head>
+<body id="top">
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="wrap">
+      <div class="bar">
+        <a class="brand" href="./"><img src="./assets/Logo.png" width="44" height="44" alt="">Meshwake</a>
+        <nav class="topnav" aria-label="Main">
+          <a href="./" aria-current="page">Support</a>
+          <a href="./privacy/">Privacy</a>
+        </nav>
+      </div>
+      <div class="lead">
+        <div>
+          <h1>Meshwake support</h1>
+          <p>Use Library to connect directly to a computer. Use Fleet to see devices through a private NodeHQ dashboard.</p>
+        </div>
+        <img src="./assets/mesh.svg" width="414" height="193" alt="">
+      </div>
+    </div>
+  </header>
+  <main class="wrap layout">
+    <nav class="topics" aria-label="On this page">
+      <a href="#sample">Try the sample</a>
+      <a href="#computer">Mac or Linux</a>
+      <a href="#fleet">Connect a fleet</a>
+      <a href="#troubleshooting">Troubleshooting</a>
+      <a href="#remove">Remove a connection</a>
+      <a href="#contact">Report a problem</a>
+      <a class="contact" href="mailto:hello@taher.ai">Email support</a>
+    </nav>
+    <article id="content" class="help" tabindex="-1">
+      <section id="sample">
+        <h2>Start without a server</h2>
+        <p>Unlock Meshwake with Face ID, Touch ID or your device passcode. If the device has no passcode, set one in Settings first.</p>
+        <p>Tap <strong>Explore sample fleet</strong>. Select a device to see its address, or tap <strong>Wake</strong> to try a simulated request. Open <strong>Fleet settings</strong> and choose <strong>Exit sample</strong> when you finish.</p>
+      </section>
+      <section id="computer">
+        <h2>Connect a Mac or Linux computer</h2>
+        <ol>
+          <li>On a Mac, open <strong>System Settings → General → Sharing</strong> and allow your account to use <strong>Remote Login</strong>. Enable <strong>Screen Sharing</strong> if you want desktop access. On Linux, start with an account that can sign in over SSH.</li>
+          <li>In <strong>Library</strong>, tap <strong>Add a Computer</strong>. If you already have computers saved, tap <strong>+ → New Connection</strong>. Choose the system, enter a name and username, and supply a local or Tailscale address. You can also try <strong>Find Nearby</strong>.</li>
+          <li>Leave the password field blank to sign in when you connect. A password entered in the editor goes into Keychain when you tap <strong>Save</strong>.</li>
+          <li>Tap the saved computer and choose <strong>SSH</strong>. Verify the fingerprint against the host before trusting it. See <strong>Settings → Computer setup guide</strong> for instructions.</li>
+          <li>Choose <strong>Files</strong> to browse over SFTP, or <strong>Screen Sharing</strong> for a compatible desktop. Linux profiles start with desktop access turned off.</li>
+        </ol>
+      </section>
+      <section id="fleet">
+        <h2>Connect a live fleet</h2>
+        <p>Run the <a href="https://github.com/7kylor/meshwake-host">Meshwake host companion</a> (NodeHQ) in live mode on a computer you control. Allow your Tailscale login and share the dashboard privately with Tailscale Serve. Open <strong>Fleet → Connect a fleet</strong> for the NodeHQ setup guide.</p>
+        <p>Connect your iPhone or iPad to the same Tailscale network. Enter the HTTPS address from Serve with its port, if shown. Leave out credentials, tokens and paths. Tap <strong>Connect</strong>.</p>
+        <p>The terminal, screen controls, shared folder and clipboard in Fleet come from the NodeHQ host. Its settings determine whether a live shell and screen input are available. Use a dedicated shared folder. Anyone with dashboard access can read shared clips, including clips marked sensitive.</p>
+        <p>For Blender renders or coding tasks, follow the <a href="https://github.com/7kylor/meshwake-host/blob/main/JOBS.md">Active jobs setup guide</a>. Everyone with dashboard access can see job titles and device names.</p>
+      </section>
+      <section id="troubleshooting">
+        <h2>When a connection fails</h2>
+        <details>
+          <summary>Nearby is empty</summary>
+          <p>Check Local Network access for Meshwake in your device settings. Confirm the computer is awake, on the same network and advertising Remote Login or Screen Sharing. You can enter its address manually.</p>
+        </details>
+        <details>
+          <summary>The SSH fingerprint changed</summary>
+          <p>Cancel the connection. Confirm the address and the new fingerprint directly on the computer or with its administrator. Only after verification, choose <strong>Edit Computer → Reset SSH host trust</strong> and reconnect.</p>
+        </details>
+        <details>
+          <summary>SSH works but the desktop does not</summary>
+          <p>Check that screen sharing is enabled for the same account. The default tunnel needs both SSH and a working desktop service. The two services may use different passwords.</p>
+        </details>
+        <details>
+          <summary>Fleet shows the last known status</summary>
+          <p>Confirm your phone can reach the private Serve address and the host allows your Tailscale identity. Pull down to refresh. A Wake button appears only for eligible offline devices. Sending a packet does not guarantee that a computer wakes.</p>
+        </details>
+        <details>
+          <summary>The Watch has old readings</summary>
+          <p>On the paired iPhone, open <strong>Settings → Status Widgets</strong> and check both sharing switches. Tap a saved computer, then <strong>Activity → Live activity over SSH</strong>. Keep the iPhone reachable while you open the Watch app. The optional private collector can supply updates between sessions.</p>
+        </details>
+      </section>
+      <section id="remove">
+        <h2>Remove a connection</h2>
+        <p>In Library, touch and hold a computer and choose <strong>Remove Computer</strong>. For a fleet, choose <strong>Fleet settings → Forget this host</strong>. These steps leave files and running workspaces on the remote computer. Remove any public key you no longer use from the remote account.</p>
+      </section>
+      <section id="contact">
+        <h2>Reporting a problem</h2>
+        <p>Email Meshwake support at <a href="mailto:hello@taher.ai">hello@taher.ai</a>.</p>
+        <p>Include your device model, system version, the screen you were using and the exact error message. Redact names, host addresses, terminal output and private files. Never include passwords, private keys, API tokens or a profile export.</p>
+      </section>
+    </article>
+  </main>
+  <footer class="wrap">
+    <a href="#top">Back to top</a>
+    <a href="./assets/OFL.txt">Font license</a>
+    <a href="./privacy/">Privacy policy</a>
+  </footer>
+</body>
+</html>

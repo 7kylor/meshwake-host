@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1e33">
+  <meta name="description" content="Read how Meshwake handles connection details, host access, optional sharing and data removal.">
+  <title>Meshwake privacy policy</title>
+  <link rel="canonical" href="https://7kylor.github.io/meshwake-host/privacy/">
+  <link rel="icon" href="../assets/Logo.png">
+  <link rel="apple-touch-icon" href="../assets/Logo.png">
+  <link rel="preload" href="../assets/SpaceGrotesk.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body id="top">
+  <a class="skip" href="#content">Skip to content</a>
+  <header>
+    <div class="wrap">
+      <div class="bar">
+        <a class="brand" href="../"><img src="../assets/Logo.png" width="44" height="44" alt="">Meshwake</a>
+        <nav class="topnav" aria-label="Main">
+          <a href="../">Support</a>
+          <a href="../privacy/" aria-current="page">Privacy</a>
+        </nav>
+      </div>
+      <div class="lead">
+        <div>
+          <h1>Meshwake privacy policy</h1>
+          <p><time datetime="2026-12-28">December 28, 2026</time></p>
+        </div>
+        <img src="../assets/mesh.svg" width="414" height="193" alt="">
+      </div>
+    </div>
+  </header>
+  <main class="wrap layout">
+    <nav class="topics" aria-label="On this page">
+      <a href="#device">On your device</a>
+      <a href="#network">Network connections</a>
+      <a href="#fleet">Tailscale and Fleet</a>
+      <a href="#sharing">Optional sharing</a>
+      <a href="#deletion">Retention and deletion</a>
+      <a href="#questions">Questions</a>
+      <a class="contact" href="mailto:hello@taher.ai">Email support</a>
+    </nav>
+    <article id="content" class="policy" tabindex="-1">
+      <p>Meshwake connects your iPhone or iPad to computers and services you choose. You do not need a Meshwake account. The app has no advertising or analytics SDK and does not send your sessions, files or device inventory to the developer. The sample fleet uses simulated data on your device.</p>
+      <section id="device">
+        <h2>What stays on your device</h2>
+        <p>Meshwake saves computer names, addresses, usernames, folders, connection settings and workspace details so you can reconnect. It also saves your preferences, the address of a fleet you connect, recent job states and any desktop previews or background photo you choose to save.</p>
+        <p>Keychain stores saved passwords, SSH host fingerprints, the optional SSH private key and service credentials. The system handles Face ID, Touch ID and passcode checks. Meshwake receives the result of authentication, never your biometric data or device passcode.</p>
+      </section>
+      <section id="network">
+        <h2>Your computers and network</h2>
+        <p>Nearby uses Bonjour to find computers advertising SSH or screen sharing. When online status is enabled, Meshwake checks whether visible computers respond. You can turn off Show online status in Settings under Appearance.</p>
+        <p>When you connect, the host receives the information needed to sign in and perform your requests. Depending on the tools you use, the connection carries commands, terminal output, file names and contents, desktop images, remote audio, keyboard and pointer input, and clipboard content. You can transfer clipboard contents manually or turn on Sync clipboard during a desktop session. Remote systems may keep logs, shell history and files under their own settings.</p>
+      </section>
+      <section id="fleet">
+        <h2>Tailscale and Fleet</h2>
+        <p>You can read a Tailscale device directory through a computer over SSH or authorize read-only access to Tailscale’s API. Meshwake stores a local copy of the device list. Tailscale processes authentication and network information under its own privacy policy.</p>
+        <p>For a live fleet, Tailscale Serve supplies your identity to the NodeHQ host you choose. Meshwake requests device names, addresses, operating systems and connection status. Where available, it also requests job details and model performance and usage figures. Wake requests identify the target device. A speed test asks the host to run a model benchmark.</p>
+        <p>Fleet tools open the host’s dashboard in a temporary web session. NodeHQ can record activity and retain files, clipboard entries and usage data on the host. Other authorized clients can read shared files and clips. The supplied NodeHQ server stores live clips as plain text. Marking a clip sensitive hides its preview. Anyone with dashboard access can reveal it. Pinning a clip removes its expiry timer.</p>
+      </section>
+      <section id="sharing">
+        <h2>Optional sharing</h2>
+        <ul>
+          <li>Widgets and a paired Apple Watch can show computer names, folders, status and recent readings. The Watch can also show job states. The optional private collector supplies readings over HTTPS. The app and widget share its read-only key through Keychain. The Watch receives a snapshot without login credentials.</li>
+          <li>Handoff shares a short-lived session reference with your other Apple devices. If you enable Spotlight, it indexes saved computer names on this device. Shortcuts and links can identify saved profiles. If you allow notifications, the system can display job updates.</li>
+          <li>If you send a screen review to Oh My Pi, Meshwake uploads the selected image, your note and a status extension to the chosen computer over SFTP after confirmation. Oh My Pi may send the request to its configured model provider. The host, agent history and provider may retain copies. Check the image and the provider’s settings before sending.</li>
+          <li>Profile exports include addresses, usernames and settings. They exclude passwords, SSH keys and saved host trust. A file or image you export may be stored or synced by the destination you choose.</li>
+        </ul>
+      </section>
+      <section id="deletion">
+        <h2>Retention and deletion</h2>
+        <p>Saved profiles and preferences remain until you change or remove them. Use Edit Computer to forget saved passwords, or Remove Computer to delete a profile, its saved logins, host trust, preview and local workspace references. The shared SSH device key is separate from individual profiles. To revoke access, remove its public key from each remote account where you installed it.</p>
+        <p>Use Forget this host in Fleet settings to remove the saved server address. Disconnect Directory in Tailscale Devices removes the cached device list and stored API credential. Remove any imported profiles separately. Revoke API access with Tailscale if you no longer need it.</p>
+        <p>In Settings, turn off Status widgets to clear the shared directory, collector key and cached readings. Turning off Watch sharing clears the Watch snapshot on the next successful sync. You can also disable Handoff and Spotlight in Meshwake and change network and notification permissions in the system settings.</p>
+        <p>Removing a connection does not erase remote files, shared clips, exported copies, server logs or agent histories. Delete those where they are stored, or contact the relevant administrator or provider. Their retention rules apply.</p>
+      </section>
+      <section id="questions">
+        <h2>Questions</h2>
+        <p>For privacy questions, use <a href="../#contact">App Support</a> on Meshwake’s App Store page. Keep passwords, private keys and access tokens out of support requests.</p>
+        <p>You can also email <a href="mailto:hello@taher.ai">hello@taher.ai</a>.</p>
+      </section>
+    </article>
+  </main>
+  <footer class="wrap">
+    <a href="#top">Back to top</a>
+    <a href="../assets/OFL.txt">Font license</a>
+    <a href="../">Meshwake support</a>
+  </footer>
+</body>
+</html>
