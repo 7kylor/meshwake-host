@@ -1,0 +1,909 @@
+from __future__ import annotations
+
+import asyncio
+import html
+import os
+import json
+import logging
+import socket
+import threading
+import time
+from collections import deque
+from contextlib import asynccontextmanager, contextmanager, suppress
+from urllib.parse import quote
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from pydantic import BaseModel, Field, StrictBool, StrictInt, StrictStr
+from starlette.background import BackgroundTask
+from starlette.requests import HTTPConnection
+from fastapi.staticfiles import StaticFiles
+
+from nodehq import __version__
+from nodehq.audit import configure_audit, record
+from nodehq.config import Settings, enabled, load_settings, validate_bind
+from nodehq.security import PathTraversalError, is_denied_path_segment, verify_host, verify_mutating_origin, verify_request_access, verify_ws_access
+from nodehq.services.clipboard import ClipNotFound, Kind
+from nodehq.services.files import list_directory, preview_file, open_shared_file
+from nodehq.services.fleet import get_fleet_status
+from nodehq.services.jobs import active_jobs
+from nodehq.services.local_ai import LocalAITelemetryService
+from nodehq.services.screen import capture_live_screen, get_screen_info, render_demo_snapshot_png
+from nodehq.services.terminal import TerminalManager
+from nodehq.services.transfers import TransferError, TransferStore
+from nodehq.services.token_store import TokenUsageStore
+from nodehq.services.v2_hub import ScreenRateLimitError, SpeedtestBusyError, SpeedtestUnavailableError, NodeHQV2Manager
+from nodehq.services.v2_services import NodeHQError, UnknownDeviceError
+from nodehq.services.windows_telemetry import get_windows_telemetry
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+CLIPBOARD_SWEEP_SECONDS = 60
+TRANSFER_SWEEP_SECONDS = 3600
+TERMINAL_MAX_BYTES = 16 * 1024
+TERMINAL_MESSAGES_PER_SECOND = 30
+DOCS_PAGES = {"/docs", "/docs/oauth2-redirect", "/redoc"}
+
+
+class ClipboardPush(BaseModel):
+    text: StrictStr | None = None
+    body: StrictStr | None = None
+    kind: Kind | None = None
+    ttl_seconds: float | None = Field(default=None, gt=0, allow_inf_nan=False, strict=True)
+    sensitive: StrictBool = False
+    source_device: StrictStr = "Browser"
+
+
+class ClipboardEdit(BaseModel):
+    body: StrictStr
+    kind: Kind | None = None
+
+
+class UploadInit(BaseModel):
+    filename: StrictStr
+    total_size: StrictInt
+    chunk_size: StrictInt = 1024 * 1024
+
+
+class UploadComplete(BaseModel):
+    upload_id: StrictStr
+    sha256: StrictStr
+
+
+class TransferInit(BaseModel):
+    name: StrictStr
+    size: StrictInt
+    sha256: StrictStr | None = None
+
+
+class TransferComplete(BaseModel):
+    sha256: StrictStr
+
+
+class TerminalKey(BaseModel):
+    session: StrictStr
+    key: StrictStr
+
+
+def _parse_range(header: str, size: int) -> tuple[int, int] | None:
+    """Parse one RFC 9110 byte range. None means unsatisfiable or unsupported."""
+    unit, _, spec = header.strip().partition("=")
+    if unit.strip().lower() != "bytes" or "," in spec or "-" not in spec or size <= 0:
+        return None
+    first, _, last = spec.strip().partition("-")
+    first, last = first.strip(), last.strip()
+    if not first and not last:
+        return None
+    if not first:
+        if not last.isdigit() or int(last) == 0:
+            return None
+        length = min(int(last), size)
+        return size - length, size - 1
+    if not first.isdigit() or (last and not last.isdigit()):
+        return None
+    start = int(first)
+    end = min(int(last), size - 1) if last else size - 1
+    if start >= size or end < start:
+        return None
+    return start, end
+
+
+SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; "
+        "base-uri 'self'; form-action 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+
+# FastAPI's interactive docs load their versioned UI bundles from jsDelivr.
+DOCS_CSP = ("default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; "
+            "style-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; worker-src 'self' blob:; "
+            "img-src 'self' data: https://fastapi.tiangolo.com; connect-src 'self'; "
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+
+
+
+def _direct_loopback_live_browser(request: Request, cfg: Settings) -> bool:
+    """True for a local browser opening the live dashboard on loopback.
+
+    Tailscale Serve reaches the same loopback socket, but it adds forwarded
+    headers and uses the MagicDNS Host. Those requests stay on the normal
+    identity check. A direct loopback page is only a setup guide.
+    """
+    if cfg.demo_mode or cfg.hosted_demo or cfg.allow_no_auth:
+        return False
+    peer = request.client.host if request.client else None
+    if peer not in {"127.0.0.1", "::1"}:
+        return False
+    host = (request.headers.get("host") or "").split("%")[0]
+    hostname = host.rsplit(":", 1)[0].strip("[]").lower() if not host.startswith("[") else host[1:].split("]")[0].lower()
+    if hostname not in {"127.0.0.1", "localhost", "::1"}:
+        return False
+    forwarded = any(
+        key == "forwarded" or key.startswith(("tailscale-user-", "x-forwarded-", "tailscale-funnel-"))
+        for key in map(str.lower, request.headers.keys())
+    )
+    if forwarded:
+        return False
+    try:
+        verify_request_access(request, cfg)
+    except HTTPException:
+        return True
+    return False
+
+
+def _serve_setup_page(cfg: Settings) -> str:
+    from nodehq.services.tailscale import read_status
+    dns = ""
+    try:
+        status = read_status() or {}
+        dns = str((status.get("Self") or {}).get("DNSName") or "").rstrip(".")
+    except Exception:
+        dns = ""
+    port = cfg.port
+    if dns and all(part and part.replace("-", "").isalnum() for part in dns.split(".")):
+        serve_url = f"https://{dns}:{port}/"
+        safe = html.escape(serve_url, quote=True)
+        target = f'<p>Open <a href="{safe}">{safe}</a> from a device signed in to your tailnet.</p>'
+    else:
+        target = "<p>Open the HTTPS address printed by Serve. Keep the NodeHQ port in that address.</p>"
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NodeHQ · Open the Serve URL</title></head>
+<body>
+<h1>NodeHQ is running</h1>
+<p>This live dashboard is opened through Tailscale Serve, which adds your Tailscale identity. A direct loopback visit does not include that identity, so the dashboard itself is not shown here.</p>
+<p>In another terminal, run <code>tailscale serve --bg --https={int(port)} http://127.0.0.1:{int(port)}</code>.</p>
+{target}
+<p>For a local preview without Tailscale, stop this server and start <code>NODEHQ_DEMO=1 NODEHQ_ALLOW_NO_AUTH=1 nodehq</code>.</p>
+</body></html>"""
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    cfg = settings or load_settings()
+    validate_bind(cfg.host, cfg.allow_no_auth, cfg.allow_non_loopback, hosted_demo=cfg.hosted_demo)
+    if settings is None and cfg.allow_no_auth:
+        # Only the launcher controls both the actual listener and proxy-header handling.
+        raise ValueError("Launch the no-auth preview with python -m nodehq or nodehq")
+    docs = enabled("NODEHQ_ENABLE_DOCS")
+    audit = configure_audit(cfg)
+
+    async def sweep_transfers() -> None:
+        while True:
+            await asyncio.sleep(TRANSFER_SWEEP_SECONDS)
+            store = app.state.transfers
+            if store is None:
+                continue
+            try:
+                await asyncio.to_thread(store.janitor)
+            except OSError:
+                logging.getLogger(__name__).warning("Transfer spool cleanup failed")
+
+    async def sweep_clipboards() -> None:
+        while True:
+            await asyncio.sleep(CLIPBOARD_SWEEP_SECONDS)
+            try:
+                await asyncio.to_thread(app.state.v2.sweep_clipboards)
+            except OSError:
+                logging.getLogger(__name__).warning("Clipboard expiry could not be saved")
+
+    @asynccontextmanager
+    async def lifespan(app):
+        sweep = asyncio.create_task(sweep_clipboards())
+        transfer_sweep = asyncio.create_task(sweep_transfers())
+        try:
+            yield
+        finally:
+            for task in (sweep, transfer_sweep):
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+            for handler in audit.handlers:
+                handler.close()
+
+    app = FastAPI(title="NodeHQ", version=__version__, docs_url="/docs" if docs else None,
+                  redoc_url="/redoc" if docs else None, openapi_url="/openapi.json" if docs else None,
+                  lifespan=lifespan)
+    app.state.audit = audit
+    app.state.settings = cfg
+    app.state.token_store = TokenUsageStore(":memory:" if cfg.demo_mode else cfg.fleet_db_path)
+    app.state.local_ai = LocalAITelemetryService(
+        cfg.llama_server_url,
+        token_store=app.state.token_store,
+        cloud_input_usd_per_1m=cfg.cloud_input_usd_per_1m,
+        cloud_output_usd_per_1m=cfg.cloud_output_usd_per_1m,
+    )
+    app.state.terminal = TerminalManager(
+        "sandbox" if cfg.demo_mode else cfg.terminal_mode,
+        allowlist_configured=bool(cfg.tailscale_allowed_users),
+        local_ai_configured=cfg.local_llm_configured,
+    )
+    app.state.v2 = NodeHQV2Manager(cfg, audit)
+    # Demo servers never get a spool, so no transfer route can touch disk there.
+    app.state.transfers = None if (cfg.demo_mode or cfg.hosted_demo) else TransferStore(cfg.file_browser_root)
+    if app.state.transfers is not None:
+        try:
+            app.state.transfers.janitor()
+        except OSError:
+            logging.getLogger(__name__).warning("Transfer spool cleanup failed")
+
+    @app.middleware("http")
+    async def http_boundary(request: Request, call_next):
+        path = request.scope["path"]
+        is_docs_page = docs and path in DOCS_PAGES
+        is_doc = is_docs_page or (docs and path == "/openapi.json")
+        mutating = request.method not in {"GET", "HEAD", "OPTIONS"}
+        # Enforce read-only before body validation, including an empty PUT.
+        # Keep the original collection POST available to the local demo.
+        readonly_clip = mutating and path.startswith("/api/clipboard/") and _is_demo(
+            any(v.lower() in {"1", "true", "yes", "on", "t", "y"} for v in request.query_params.getlist("demo"))
+        )
+        try:
+            expected = verify_host(request, cfg)
+            if "token" in request.query_params:
+                raise HTTPException(401, "Use a token header")
+            if cfg.hosted_demo and mutating:
+                raise HTTPException(403, "Read-only demo")
+            if (path.startswith("/api/") and path != "/api/health") or is_doc:
+                request.state.actor = verify_request_access(request, cfg)
+                if mutating:
+                    verify_mutating_origin(request, cfg, expected)
+                    if readonly_clip:
+                        raise HTTPException(403, "Read-only demo")
+        except HTTPException as exc:
+            error = {"detail": exc.detail}
+            if readonly_clip and exc.status_code == 403:
+                error["error"] = "demo_readonly"
+            response = JSONResponse(error, status_code=exc.status_code)
+        else:
+            response = await call_next(request)
+        response.headers.update(SECURITY_HEADERS)
+        if is_docs_page and response.status_code == 200:
+            response.headers["Content-Security-Policy"] = DOCS_CSP
+        if path.startswith("/api/") or is_doc:
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request, exc):
+        if request.scope["path"].startswith("/api/clipboard"):
+            return JSONResponse({"detail": "Invalid clipboard parameters"}, status_code=400)
+        if request.scope["path"].startswith("/api/files/upload/"):
+            return JSONResponse({"detail": "Invalid upload parameters"}, status_code=400)
+        if request.scope["path"].startswith("/api/transfers"):
+            return JSONResponse({"detail": "Invalid transfer parameters"}, status_code=400)
+        return await request_validation_exception_handler(request, exc)
+
+    @app.exception_handler(PathTraversalError)
+    async def restricted_path(request, exc):
+        return JSONResponse({"detail": str(exc)}, status_code=403)
+
+    @app.exception_handler(NodeHQError)
+    async def service_error(request, exc):
+        return JSONResponse({"detail": str(exc)}, status_code=400)
+
+    def _is_demo(demo: bool | None) -> bool:
+        return cfg.demo_mode or cfg.hosted_demo or bool(demo)
+
+    @app.get("/api/health")
+    async def api_health():
+        return {"status": "ok"}
+
+    @app.get("/api/meta")
+    async def api_meta():
+        return {"demo_mode": cfg.demo_mode or cfg.hosted_demo, "version": __version__,
+                "blender_configured": cfg.blender_render_dir is not None,
+                "terminal_mode": "demo" if (cfg.demo_mode or cfg.hosted_demo) else cfg.terminal_mode,
+                "local_ai_configured": True if cfg.hosted_demo else cfg.local_llm_configured,
+                "local_llm_label": "Local AI" if cfg.hosted_demo else cfg.local_llm_label,
+                "screen_control_enabled": cfg.screen_control_enabled and not cfg.allow_no_auth and not cfg.hosted_demo,
+                "read_only": cfg.hosted_demo}
+
+    # --- Fleet & Constellation & WoL ---
+    @app.get("/api/fleet")
+    def api_fleet(demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        return get_fleet_status(
+            demo=_is_demo(demo),
+            windows_hostname=app.state.settings.windows_agent_hostname,
+            wol_allowlist=cfg.wol_allowlist,
+        )
+
+    @app.get("/api/fleet/topology")
+    def api_fleet_topology(demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        return app.state.v2.get_topology(demo=_is_demo(demo))
+
+    @app.get("/api/jobs")
+    def api_jobs(demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        return active_jobs(cfg, app.state.v2.get_blender_status, demo=_is_demo(demo))
+
+    @app.post("/api/fleet/wol")
+    def api_fleet_wol(payload: dict[str, Any], demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        device_id = str(payload.get("device_id", "")).strip()
+        try:
+            return app.state.v2.wake_device(device_id=device_id, demo=_is_demo(demo))
+        except (UnknownDeviceError, NodeHQError, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/telemetry/windows")
+    def api_windows_telemetry(demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        return get_windows_telemetry(
+            demo=_is_demo(demo),
+            hostname=app.state.settings.windows_agent_hostname,
+        )
+
+    # --- Local AI + Models + Throughput Test + 24h Tokens ---
+    _PLACEHOLDER_MODELS = {"Not connected", "Not configured", "No model loaded", "Unknown model", "llama-server model", ""}
+
+    async def _models_with_active(effective_demo: bool, snap: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Show the single loaded model in the dropdown when no model switcher is configured."""
+        block = app.state.v2.get_models(effective_demo)
+        if effective_demo or block.get("models"):
+            return block
+        name = ""
+        if snap is not None:
+            if not snap.get("reachable"):
+                return block
+            name = str((snap.get("model") or {}).get("name") or "").strip()
+        if name in _PLACEHOLDER_MODELS:
+            name = str(await app.state.local_ai.active_model_name() or "").strip()
+        if name in _PLACEHOLDER_MODELS:
+            return block
+        return {
+            **block,
+            "switch_supported": False,
+            "active_model_id": "active",
+            "models": [{"id": "active", "label": name}],
+            "note": "Single active model on llama.cpp server",
+        }
+
+    @app.get("/api/local-ai")
+    async def api_local_ai(demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        effective = _is_demo(demo)
+        snap = await app.state.local_ai.get_snapshot(
+            demo=effective, demo_model=app.state.v2.demo_model() if effective else None
+        )
+        snap["models"] = await _models_with_active(effective, snap)
+        snap["configured"] = bool(app.state.settings.local_llm_configured)
+        snap["label"] = "Local AI" if effective else cfg.local_llm_label
+        return snap
+
+    @app.get("/api/local-ai/tokens-24h")
+    def api_local_ai_tokens_24h(demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        mode = "demo" if _is_demo(demo) else "live"
+        if mode == "demo":
+            app.state.token_store.ensure_demo_seed()
+        return app.state.token_store.get_24h_summary(
+            mode=mode,
+            input_usd_per_1m=app.state.settings.cloud_input_usd_per_1m,
+            output_usd_per_1m=app.state.settings.cloud_output_usd_per_1m,
+        )
+
+    @app.get("/api/local-ai/models")
+    async def api_local_ai_models(demo: bool = False) -> dict[str, Any]:
+        return await _models_with_active(_is_demo(demo))
+
+    @app.post("/api/local-ai/switch")
+    async def api_local_ai_switch(payload: dict[str, Any], demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        model_id = str(payload.get("model_id", "")).strip()
+        try:
+            result = app.state.v2.switch_model(model_id=model_id, demo=_is_demo(demo))
+            if not result["ok"]:
+                return JSONResponse(result, status_code=501)
+            return result
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/local-ai/speedtest")
+    async def api_local_ai_speedtest(demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        is_demo = _is_demo(demo)
+        try:
+            result = await asyncio.to_thread(app.state.v2.run_speedtest, demo=is_demo)
+        except SpeedtestBusyError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except SpeedtestUnavailableError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        if not is_demo and result.get("ok"):
+            app.state.local_ai.record_speedtest(result)
+        return result
+
+    # --- Allowlisted Services & Blender Render Monitor ---
+    @app.get("/api/services")
+    def api_services(demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        return app.state.v2.get_services(demo=_is_demo(demo))
+
+    @app.post("/api/services/{service_id}/action")
+    def api_service_action(
+        service_id: str,
+        payload: dict[str, Any],
+        demo: bool | None = Query(default=None),
+    ) -> dict[str, Any]:
+        action = str(payload.get("action", "")).strip()
+        try:
+            result = app.state.v2.trigger_service_action(service_id=service_id, action=action, demo=_is_demo(demo))
+            if not result["ok"]:
+                return JSONResponse(result, status_code=501)
+            return result
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    # --- Files & NodeHQ Chunked Upload & Clipboard ---
+    @app.get("/api/files/list")
+    def api_files_list(path: str = "", demo: bool = False) -> dict[str, Any]:
+        try:
+            if cfg.hosted_demo:
+                return app.state.v2.hosted_demo_list(path)
+            return list_directory(app.state.v2.file_root(_is_demo(demo)), path)
+        except PathTraversalError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except NotADirectoryError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/files/preview")
+    def api_files_preview(path: str, demo: bool = False) -> dict[str, Any]:
+        try:
+            if cfg.hosted_demo:
+                return app.state.v2.hosted_demo_preview(path)
+            return preview_file(app.state.v2.file_root(_is_demo(demo)), path)
+        except PathTraversalError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.get("/api/files/download")
+    def api_files_download(path: str, request: Request, demo: bool = False) -> Response:
+        try:
+            if cfg.hosted_demo:
+                payload = app.state.v2.hosted_demo_bytes(path)
+                return Response(content=payload, media_type="application/octet-stream",
+                                headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(Path(path).name)})
+            handle = open_shared_file(app.state.v2.file_root(_is_demo(demo)), path)
+        except PathTraversalError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        disposition = "attachment; filename*=UTF-8''" + quote(Path(path).name)
+        range_header = request.headers.get("range")
+        info = os.fstat(handle.fileno())
+        size = info.st_size
+        base = {"Content-Disposition": disposition, "Accept-Ranges": "bytes",
+                "ETag": '"%x-%x"' % (size, info.st_mtime_ns)}
+        if range_header is None:
+            return StreamingResponse(iter(lambda: handle.read(65536), b""), media_type="application/octet-stream",
+                                     headers=base, background=BackgroundTask(handle.close))
+        span = _parse_range(range_header, size)
+        if span is None:
+            handle.close()
+            return Response(status_code=416, headers={**base, "Content-Range": f"bytes */{size}"})
+        start, end = span
+
+        def chunks():
+            handle.seek(start)
+            remaining = end - start + 1
+            while remaining > 0:
+                block = handle.read(min(65536, remaining))
+                if not block:
+                    break
+                remaining -= len(block)
+                yield block
+
+        return StreamingResponse(chunks(), status_code=206, media_type="application/octet-stream",
+                                 headers={**base, "Content-Range": f"bytes {start}-{end}/{size}",
+                                          "Content-Length": str(end - start + 1)},
+                                 background=BackgroundTask(handle.close))
+
+    @app.post("/api/files/upload/init")
+    def api_upload_init(payload: UploadInit, demo: bool = False):
+        if is_denied_path_segment(payload.filename.strip()):
+            raise PathTraversalError("Restricted upload filename")
+        manager = app.state.v2.uploads(_is_demo(demo))
+        try:
+            uid = manager.init_upload(payload.filename, payload.total_size, chunk_size=payload.chunk_size)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"upload_id": uid, "filename": payload.filename.strip(), "chunk_size": payload.chunk_size}
+
+    @app.post("/api/files/upload/chunk")
+    async def api_upload_chunk(request: Request, upload_id: str, index: int,
+                               sha256: str | None = None, demo: bool = False):
+        manager = await asyncio.to_thread(app.state.v2.uploads, _is_demo(demo))
+        try:
+            limit = await asyncio.to_thread(manager.chunk_limit, upload_id, index)
+            length = request.headers.get("content-length")
+            if length is not None and int(length) > limit:
+                raise HTTPException(413, "Chunk exceeds negotiated size")
+            data = bytearray()
+            async for block in request.stream():
+                if len(data) + len(block) > limit:
+                    raise HTTPException(413, "Chunk exceeds negotiated size")
+                data.extend(block)
+            return await asyncio.to_thread(manager.put_chunk, upload_id, index, data, sha256)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.post("/api/files/upload/complete")
+    def api_upload_complete(payload: UploadComplete, demo: bool = False):
+        manager = app.state.v2.uploads(_is_demo(demo))
+        try:
+            return manager.complete(payload.upload_id, payload.sha256)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.get("/api/clipboard")
+    def api_clipboard_get(demo: bool = False, reveal: str | None = None) -> dict[str, Any]:
+        return app.state.v2.get_clipboard(_is_demo(demo), reveal)
+
+    @app.post("/api/clipboard")
+    def api_clipboard_post(payload: ClipboardPush, request: Request, demo: bool = False) -> dict[str, Any]:
+        text = payload.body if payload.body is not None else payload.text
+        if text is None:
+            raise HTTPException(400, "Clipboard text is required")
+        return app.state.v2.push_clipboard(
+            text, payload.source_device, demo=_is_demo(demo), kind=payload.kind,
+            ttl_seconds=payload.ttl_seconds, sensitive=payload.sensitive,
+            actor=getattr(request.state, "actor", None),
+        )
+
+    @app.exception_handler(TransferError)
+    async def transfer_error(request, exc: TransferError):
+        return JSONResponse(exc.body(), status_code=exc.status)
+
+    def _transfer_store(demo: bool) -> TransferStore | JSONResponse:
+        if _is_demo(demo) or app.state.transfers is None:
+            return JSONResponse({"detail": "Read-only demo", "error": "demo_readonly"}, status_code=403)
+        return app.state.transfers
+
+    @app.post("/api/transfers", status_code=201)
+    def api_transfer_init(payload: TransferInit, demo: bool = False):
+        store = _transfer_store(demo)
+        if isinstance(store, JSONResponse):
+            return store
+        return store.init(payload.name, payload.size, payload.sha256)
+
+    @app.get("/api/transfers/{transfer_id}")
+    def api_transfer_status(transfer_id: str, demo: bool = False):
+        store = _transfer_store(demo)
+        if isinstance(store, JSONResponse):
+            return store
+        return store.status(transfer_id)
+
+    @app.put("/api/transfers/{transfer_id}/chunks/{index}")
+    async def api_transfer_chunk(transfer_id: str, index: int, request: Request,
+                                 sha256: str | None = None, demo: bool = False):
+        store = _transfer_store(demo)
+        if isinstance(store, JSONResponse):
+            return store
+        limit = await asyncio.to_thread(store.expected_chunk_bytes, transfer_id, index)
+        length = request.headers.get("content-length")
+        if length is not None and length.isdigit() and int(length) > limit:
+            raise TransferError(413, "Chunk exceeds the negotiated size")
+        data = bytearray()
+        async for block in request.stream():
+            if len(data) + len(block) > limit:
+                raise TransferError(413, "Chunk exceeds the negotiated size")
+            data.extend(block)
+        digest = sha256 or request.headers.get("x-chunk-sha256")
+        return await asyncio.to_thread(store.put_chunk, transfer_id, index, bytes(data), digest)
+
+    @app.post("/api/transfers/{transfer_id}/complete")
+    def api_transfer_complete(transfer_id: str, payload: TransferComplete, demo: bool = False):
+        store = _transfer_store(demo)
+        if isinstance(store, JSONResponse):
+            return store
+        return store.complete(transfer_id, payload.sha256)
+
+    @app.delete("/api/transfers/{transfer_id}")
+    def api_transfer_cancel(transfer_id: str, demo: bool = False):
+        store = _transfer_store(demo)
+        if isinstance(store, JSONResponse):
+            return store
+        return store.cancel(transfer_id)
+
+    @app.exception_handler(ClipNotFound)
+    async def clip_not_found(request, exc):
+        return JSONResponse({"detail": "Clip not found"}, status_code=404)
+
+    def _demo_readonly(demo: bool) -> JSONResponse | None:
+        if not _is_demo(demo):
+            return None
+        return JSONResponse({"detail": "Read-only demo", "error": "demo_readonly"}, status_code=403)
+
+    @app.delete("/api/clipboard/{clip_id}")
+    def api_clipboard_delete(clip_id: str, request: Request, demo: bool = False):
+        blocked = _demo_readonly(demo)
+        if blocked is not None:
+            return blocked
+        return app.state.v2.change_clipboard(clip_id, "delete", demo=False,
+                                             actor=getattr(request.state, "actor", None))
+
+    @app.post("/api/clipboard/{clip_id}/pin")
+    def api_clipboard_pin(clip_id: str, request: Request, demo: bool = False):
+        blocked = _demo_readonly(demo)
+        if blocked is not None:
+            return blocked
+        return app.state.v2.change_clipboard(clip_id, "pin", demo=False,
+                                             actor=getattr(request.state, "actor", None))
+
+    @app.post("/api/clipboard/{clip_id}/unpin")
+    def api_clipboard_unpin(clip_id: str, request: Request, demo: bool = False):
+        blocked = _demo_readonly(demo)
+        if blocked is not None:
+            return blocked
+        return app.state.v2.change_clipboard(clip_id, "unpin", demo=False,
+                                             actor=getattr(request.state, "actor", None))
+
+    @app.put("/api/clipboard/{clip_id}")
+    def api_clipboard_edit(clip_id: str, payload: ClipboardEdit, request: Request, demo: bool = False):
+        blocked = _demo_readonly(demo)
+        if blocked is not None:
+            return blocked
+        return app.state.v2.change_clipboard(clip_id, "edit", demo=False, body=payload.body,
+                                             kind=payload.kind, actor=getattr(request.state, "actor", None))
+
+    # --- Terminal / tmux ---
+    terminal = app.state.terminal
+
+    @contextmanager
+    def tmux_action(conn: HTTPConnection, event: str, demo: bool):
+        if demo or terminal.mode != "tmux":
+            yield
+            return
+        try:
+            yield
+        except Exception:
+            record(conn, event, "failed")
+            raise
+        else:
+            record(conn, event, "ok")
+
+    @app.get("/api/terminal/sessions")
+    def api_terminal_sessions(demo: bool = False):
+        effective = _is_demo(demo)
+        return {"mode": "demo" if effective else terminal.mode, "sessions": terminal.list_sessions(effective)}
+
+    @app.post("/api/terminal/sessions")
+    def api_terminal_create(request: Request, payload: dict[str, Any], demo: bool = False):
+        effective = _is_demo(demo)
+        try:
+            with tmux_action(request, "tmux.create", effective):
+                created = terminal.create_session(str(payload.get("name", "")), demo=effective)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"session": created, "sessions": terminal.list_sessions(effective)}
+
+    @app.post("/api/terminal/key")
+    def api_terminal_key(request: Request, payload: TerminalKey, demo: bool = False):
+        if _is_demo(demo) or cfg.allow_no_auth or terminal.mode != "tmux":
+            raise HTTPException(403, "Terminal keys require live tmux")
+        try:
+            with tmux_action(request, "tmux.key", False):
+                terminal.send_key(payload.session, payload.key)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return {"ok": True}
+
+    @app.websocket("/ws/terminal")
+    async def ws_terminal(websocket: WebSocket, demo: bool = False):
+        ok, code, reason = verify_ws_access(websocket, cfg)
+        if not ok:
+            await websocket.close(code=code, reason=reason)
+            return
+        await websocket.accept()
+        effective = _is_demo(demo)
+        received = deque()
+        default_session = terminal.default_session(effective)
+        live_tmux = not effective and terminal.mode == "tmux"
+
+        async def attach(name):
+            if cfg.hosted_demo:
+                known = {item["name"] for item in terminal.list_sessions(True)}
+                clean = "".join(ch for ch in str(name).strip() if ch.isalnum() or ch in {"-", "_"})[:32]
+                if clean not in known:
+                    name = default_session
+            with tmux_action(websocket, "tmux.attach", effective):
+                attached = await asyncio.to_thread(terminal.attach, name, demo=effective)
+            await websocket.send_json({"type": "attached", "session": attached["session"], "mode": attached["mode"],
+                                       "host": "mac-studio.tailnet.ts.net" if effective else socket.gethostname(),
+                                       "cwd": attached["cwd"], "lines": attached["banner"],
+                                       "sessions": await asyncio.to_thread(terminal.list_sessions, effective)})
+            return attached["session"], attached["banner"]
+
+        try:
+            session, last_pane = await attach(websocket.query_params.get("session", default_session))
+            next_refresh = time.monotonic() + 0.5
+            while True:
+                if live_tmux:
+                    remaining = next_refresh - time.monotonic()
+                    if remaining <= 0:
+                        pane = await asyncio.to_thread(terminal.capture_pane, session)
+                        if pane != last_pane:
+                            await websocket.send_json({"type": "snapshot", "session": session, "lines": pane})
+                            last_pane = pane
+                        next_refresh = time.monotonic() + 0.5
+                        continue
+                    try:
+                        frame = await asyncio.wait_for(websocket.receive(), timeout=remaining)
+                    except asyncio.TimeoutError:
+                        continue
+                else:
+                    frame = await websocket.receive()
+                if frame["type"] == "websocket.disconnect":
+                    return
+                raw = frame.get("text")
+                now = time.monotonic()
+                while received and received[0] <= now - 1:
+                    received.popleft()
+                close_code = None
+                if raw is None:
+                    close_code = 1003
+                elif len(raw.encode("utf-8")) > TERMINAL_MAX_BYTES:
+                    close_code = 1009
+                elif len(received) >= TERMINAL_MESSAGES_PER_SECOND:
+                    close_code = 1008
+                if close_code:
+                    if not effective and terminal.mode == "tmux":
+                        record(websocket, "tmux.message", "rejected")
+                    await websocket.close(code=close_code, reason="Terminal message limit exceeded or unsupported frame")
+                    return
+                received.append(now)
+                try:
+                    msg = json.loads(raw)
+                except json.JSONDecodeError:
+                    msg = {"type": "input", "data": raw}
+                if not isinstance(msg, dict):
+                    await websocket.send_json({"type": "error", "detail": "JSON object expected"})
+                elif msg.get("type") == "attach":
+                    session, last_pane = await attach(str(msg.get("session", default_session)))
+                elif cfg.hosted_demo:
+                    await websocket.send_json({"type": "error", "detail": "Read-only demo"})
+                elif msg.get("type") == "create":
+                    with tmux_action(websocket, "tmux.create", effective):
+                        created = await asyncio.to_thread(terminal.create_session, str(msg.get("name", "")), demo=effective)
+                    session, last_pane = await attach(created["name"])
+                elif msg.get("type", "input") == "input":
+                    cmd = str(msg.get("data", ""))
+                    with tmux_action(websocket, "tmux.input", effective):
+                        lines = await asyncio.to_thread(terminal.execute_command, session, cmd, demo=effective)
+                    if live_tmux:
+                        if cmd.strip():
+                            await websocket.send_json({"type": "snapshot", "session": session, "lines": lines})
+                            last_pane = lines
+                    elif lines == ["__CLEAR__"]:
+                        await websocket.send_json({"type": "clear", "session": session})
+                    else:
+                        await websocket.send_json({"type": "output", "session": session, "command": cmd, "lines": lines})
+        except (ValueError, RecursionError) as exc:
+            await websocket.send_json({"type": "error", "detail": str(exc)})
+            await websocket.close(code=1011)
+        except WebSocketDisconnect:
+            return
+
+    # --- Screen View & Touch Trackpad ---
+    capture_lock = threading.Lock()
+    next_capture = 0.0
+
+    @app.get("/api/screen/info")
+    async def api_screen_info(demo: bool | None = Query(default=None)) -> dict[str, Any]:
+        return get_screen_info(app.state.settings, demo=_is_demo(demo))
+
+    @app.get("/api/screen/snapshot")
+    def api_screen_snapshot(request: Request, demo: bool | None = Query(default=None)) -> Response:
+        nonlocal next_capture
+        if _is_demo(demo):
+            return Response(content=render_demo_snapshot_png(), media_type="image/png", headers={"Cache-Control": "no-store"})
+        if cfg.allow_no_auth or not cfg.screen_control_enabled:
+            record(request, "screen.snapshot", "disabled")
+            raise HTTPException(403, "Enable live snapshots with NODEHQ_ENABLE_SCREEN_CONTROL=1",
+                                headers={"X-Screen-Status": "disabled"})
+        if not capture_lock.acquire(blocking=False):
+            record(request, "screen.snapshot", "busy")
+            raise HTTPException(429, "Screen capture already in progress")
+        try:
+            now = time.monotonic()
+            if now < next_capture:
+                record(request, "screen.snapshot", "rate_limited")
+                raise HTTPException(429, "Screen capture rate limit exceeded")
+            next_capture = now + 1
+            try:
+                shot = capture_live_screen()
+            except Exception:
+                record(request, "screen.snapshot", "failed")
+                raise
+        finally:
+            capture_lock.release()
+        record(request, "screen.snapshot", "captured" if shot else "unavailable")
+        if shot is None:
+            return JSONResponse(
+                status_code=200,
+                content={"available": False, "message": "Live Screen Sharing not connected yet"},
+                headers={"Cache-Control": "no-store", "X-Screen-Status": "unavailable"},
+            )
+        data, media = shot
+        return Response(content=data, media_type=media, headers={"Cache-Control": "no-store", "X-Screen-Status": "live"})
+
+    @app.post("/api/screen/input")
+    def api_screen_input(request: Request, payload: dict[str, Any], demo: bool = False) -> dict[str, Any]:
+        try:
+            result = app.state.v2.handle_screen_input(payload, demo=_is_demo(demo))
+        except PermissionError as exc:
+            record(request, "screen.input", "disabled")
+            raise HTTPException(403, str(exc), headers={"X-Screen-Status": "disabled"}) from exc
+        except ScreenRateLimitError as exc:
+            record(request, "screen.input", "rate_limited")
+            raise HTTPException(429, str(exc)) from exc
+        except ValueError as exc:
+            record(request, "screen.input", "rejected")
+            return JSONResponse({"ok": False, "applied": False, "detail": str(exc)}, status_code=400)
+        except Exception:
+            record(request, "screen.input", "failed")
+            raise
+        record(request, "screen.input", "simulated" if _is_demo(demo) else "posted" if result["applied"] else "unavailable")
+        return result
+
+    if STATIC_DIR.exists():
+        app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    @app.get("/og.jpg", include_in_schema=False)
+    async def open_graph_image() -> Response:
+        og_path = STATIC_DIR / "og.jpg"
+        if not og_path.is_file():
+            raise HTTPException(404, "Preview image unavailable")
+        return Response(content=og_path.read_bytes(), media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon() -> Response:
+        icon_path = STATIC_DIR / "icon-192.png"
+        if icon_path.exists():
+            return Response(content=icon_path.read_bytes(), media_type="image/png",
+                            headers={"Cache-Control": "public, max-age=86400"})
+        return Response(status_code=404)
+
+    @app.get("/", response_class=HTMLResponse)
+    async def index(request: Request) -> HTMLResponse:
+        if _direct_loopback_live_browser(request, cfg):
+            return HTMLResponse(await asyncio.to_thread(_serve_setup_page, cfg))
+        index_path = STATIC_DIR / "index.html"
+        if not index_path.exists():
+            return HTMLResponse("<h1>NodeHQ</h1><p>Frontend not built.</p>")
+        return HTMLResponse(index_path.read_text(encoding="utf-8"))
+
+    return app
+
+
+def app() -> FastAPI:
+    """Uvicorn's compatibility factory. Local no-auth preview requires the validated launcher."""
+    cfg = load_settings()
+    if cfg.hosted_demo:
+        return create_app(cfg)
+    return create_app()
