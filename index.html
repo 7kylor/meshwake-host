@@ -3,7 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#121315">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Set up SSH, screen sharing or a live fleet, troubleshoot your connection and contact Meshwake support.">
   <title>Meshwake support</title>
   <link rel="canonical" href="https://7kylor.github.io/meshwake-host/">
@@ -24,11 +26,8 @@
         </nav>
       </div>
       <div class="lead">
-        <div>
-          <h1>Setup &amp; support</h1>
-          <p>Open <a href="#computer">Library</a> to connect to one computer. Use <a href="#fleet">Fleet</a> to monitor devices through your private NodeHQ dashboard.</p>
-        </div>
-        <img src="./assets/Signal.jpg" width="1254" height="1254" alt="">
+        <h1>Setup &amp; support</h1>
+        <p>Connect to a <a href="#computer">Mac or Linux computer</a> directly, or <a href="#fleet">set up a fleet</a> with a private NodeHQ dashboard.</p>
       </div>
     </div>
   </header>
@@ -53,34 +52,42 @@
       <section id="sample">
         <h2>Start without a server</h2>
         <p>Unlock Meshwake with Face ID, Touch ID or your device passcode. If the device has no passcode, set one in Settings first.</p>
-        <p>Tap <strong>Explore sample fleet</strong>. Select a device in the list to see its address. Try <strong>Wake</strong> on the offline computer or run the <strong>10-second speed test</strong> under Local AI. Both actions are simulated. Open <strong>Fleet settings</strong> and choose <strong>Exit sample</strong> when you finish.</p>
+        <ol>
+          <li>Open <strong>Fleet → Explore sample fleet</strong>.</li>
+          <li>Tap a device in the list to show its address. Tap <strong>Network map</strong> in the toolbar to see how devices connect. Return to the list to try <strong>Wake</strong> on the offline computer.</li>
+          <li>Under <strong>Local AI</strong>, tap the model name to see token usage and estimated savings. Try the <strong>10-second speed test</strong>.</li>
+          <li>Choose <strong>Fleet settings → Exit sample</strong> when you finish.</li>
+        </ol>
+        <p>All readings and actions in the sample are simulated.</p>
       </section>
       <section id="computer">
         <h2>Connect a Mac or Linux computer</h2>
         <ol>
           <li>On a Mac, open <strong>System Settings → General → Sharing</strong> and allow your account to use <strong>Remote Login</strong>. Enable <strong>Screen Sharing</strong> if you want desktop access. On Linux, start with an account that can sign in over SSH.</li>
-          <li>In <strong>Library</strong>, tap <strong>Add a Computer</strong>. If you already have computers saved, tap <strong>+ → New Connection</strong>. Choose the system, enter a name and username, and supply a local or Tailscale address. You can also try <strong>Find Nearby</strong>.</li>
+          <li>Choose <strong>Library → + → Find Nearby</strong> to find a computer on your network. In an empty library, tap <strong>Find Nearby</strong> directly.</li>
+          <li>To enter an address yourself, choose <strong>Library → + → New Connection</strong> or tap <strong>Add a Computer</strong> in an empty library. Choose the system, then enter a name, username and local or Tailscale address.</li>
           <li>Leave the password field blank to sign in when you connect. A password entered in the editor goes into Keychain when you tap <strong>Save</strong>.</li>
           <li>Tap the saved computer and choose <strong>SSH</strong>. Verify the fingerprint against the host before trusting it. See <strong>Settings → Computer setup guide</strong> for instructions.</li>
-          <li>Choose <strong>Files</strong> to browse over SFTP, or <strong>Screen Sharing</strong> for a compatible desktop. Linux profiles start with desktop access turned off.</li>
+          <li>Choose <strong>Files</strong> to browse over SFTP, or <strong>Screen</strong> for a compatible desktop. Linux profiles start with desktop access turned off.</li>
         </ol>
       </section>
       <section id="fleet">
         <h2>Connect a live fleet</h2>
-        <p>Open <strong>Fleet → Connect a fleet</strong> for the NodeHQ setup guide.</p>
+        <p>Choose <strong>Fleet → Connect a fleet → Set up the Meshwake host</strong> to open the NodeHQ setup guide.</p>
         <ol>
           <li>Run the <a href="https://github.com/7kylor/meshwake-host">Meshwake host companion</a> (NodeHQ) in live mode on a computer you control.</li>
           <li>Allow your Tailscale login and share the dashboard privately with Tailscale Serve. Connect your iPhone or iPad to the same Tailscale network.</li>
           <li>Enter the HTTPS address from Serve with its port, if shown. Leave out credentials, tokens and paths. Tap <strong>Connect</strong>.</li>
         </ol>
-        <p>The terminal, screen controls, shared folder and clipboard in Fleet come from the NodeHQ host. Its settings determine whether a live shell and screen input are available.</p>
+        <p>Tap a device in the dashboard list to show its address. Choose <strong>Fleet → Network map</strong> to inspect connections. In <strong>Fleet settings</strong>, choose whether to show <strong>Active jobs</strong> and <strong>Local AI</strong> when the host provides them.</p>
+        <p>Use <strong>Screen</strong>, <strong>Terminal</strong> and <strong>Files</strong> to access the NodeHQ host. Its settings determine whether a live shell and screen input are available. The shared folder and clipboard are under <strong>Files</strong>.</p>
         <p class="notice"><strong>Use a dedicated shared folder.</strong> Anyone with dashboard access can read shared clips, including clips marked sensitive.</p>
         <p>For Blender renders or coding tasks, follow the <a href="https://github.com/7kylor/meshwake-host/blob/main/JOBS.md">Active jobs setup guide</a>. Everyone with dashboard access can see job titles and device names.</p>
       </section>
       <section id="troubleshooting">
         <h2>When a connection fails</h2>
         <details>
-          <summary>Nearby is empty</summary>
+          <summary>Find Nearby shows no computers</summary>
           <p>Check Local Network access for Meshwake in your device settings. Confirm the computer is awake, on the same network and advertising Remote Login or Screen Sharing. You can enter its address manually.</p>
         </details>
         <details>
