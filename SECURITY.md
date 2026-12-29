@@ -23,4 +23,4 @@ A public hosted demo is a separate mode: `NODEHQ_DEMO=1` plus `PORT` or `NODEHQ_
 
 ## Private vulnerability reports
 
-For Meshwake Host, use the email address on the [support page](https://7kylor.github.io/meshwake-host/). For issues that also affect the original NodeHQ project, contact the upstream maintainers privately. Include the affected version, deployment settings with secrets redacted, observed behavior, and impact. Keep vulnerability details and credentials out of public issues and pull requests. [Report privately through GitHub Security Advisories](https://github.com/tylerscott-scott/nodehq/security/advisories/new)
+For Meshwake Host, use the email address on the [support page](https://meshwake.vercel.app/support/). For issues that also affect the original NodeHQ project, contact the upstream maintainers privately. Include the affected version, deployment settings with secrets redacted, observed behavior, and impact. Keep vulnerability details and credentials out of public issues and pull requests. [Report privately through GitHub Security Advisories](https://github.com/tylerscott-scott/nodehq/security/advisories/new)
