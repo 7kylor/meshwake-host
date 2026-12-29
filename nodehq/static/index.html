@@ -21,9 +21,7 @@
   <link rel="license" href="/static/OFL.txt" title="Sora font license" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body class="theme-slate">
-  <div class="wallpaper-layer" aria-hidden="true"></div>
-
+<body>
   <div class="deck-shell">
     <!-- Workspace controls -->
     <header class="topbar">
@@ -43,8 +41,11 @@
           <span class="status-dot dot-gray" id="tailnet-dot"></span>
           <span>Tailscale</span>
         </span>
-        <button type="button" class="top-pill mob-only-btn" id="mob-theme-btn" aria-label="Switch theme">◐</button>
-        <span class="top-clock mono" aria-hidden="true" id="top-clock">--:--</span>
+        <select id="appearance" aria-label="Appearance" title="Appearance">
+          <option value="system">System</option>
+          <option value="theme-glacier">Light</option>
+          <option value="theme-slate">Dark</option>
+        </select>
       </div>
     </header>
 
@@ -93,14 +94,12 @@
               <button type="button" class="circle-btn" id="refresh-btn" title="Refresh" aria-label="Refresh">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.3"/><polyline points="21 3 21 9 15 9"/></svg>
               </button>
-              <button type="button" class="circle-btn" id="theme-cycle-btn" title="Switch theme" aria-label="Switch theme">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="9.5" r="1.2" fill="currentColor"/><circle cx="14.5" cy="9.5" r="1.2" fill="currentColor"/><circle cx="9.5" cy="14.5" r="1.2" fill="currentColor"/></svg>
-              </button>
               <button type="button" class="circle-btn cmd-trigger" id="cmd-open-btn" aria-haspopup="dialog" aria-controls="cmd-modal" title="Search &amp; Quick Actions (⌘K)" aria-label="Quick Actions">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
               </button>
-              <button type="button" class="circle-btn circle-btn-white" id="quick-upload-btn" title="Upload a file" aria-label="Upload a file">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <button type="button" class="pill-btn pill-btn-mint" id="quick-upload-btn" title="Upload a file" aria-label="Upload a file">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg>
+                <span>Upload</span>
               </button>
             </div>
           </div>
@@ -135,15 +134,13 @@
               <article class="glass-card side-panel">
                 <div class="side-panel-head">
                   <div class="side-brand">
-                    <span class="ts-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
                     <div>
                       <h2 class="side-title">Tailscale</h2>
                       <p class="side-meta mono" id="side-tailnet-meta">—</p>
                     </div>
                   </div>
                   <div class="side-head-btns">
-                    <button type="button" class="mini-circle-btn" id="side-refresh-btn" title="Refresh Telemetry" aria-label="Refresh">↻</button>
-                    <button type="button" class="pill-btn" id="side-open-local-ai">Local AI ↗</button>
+                    <button type="button" class="pill-btn" id="side-open-local-ai">Local AI</button>
                   </div>
                 </div>
 
@@ -190,14 +187,13 @@
                 <!-- Compact Model Switcher + Throughput Test -->
                 <div class="side-controls" id="side-local-ai-controls">
                   <select id="side-model-select" disabled class="glass-select" aria-label="Active local model"></select>
-                  <button type="button" class="pill-btn pill-btn-mint" id="side-speedtest-btn">Run 10s speed test</button>
+                  <button type="button" class="pill-btn pill-btn-mint" id="side-speedtest-btn">Run 10-second test</button>
                 </div>
                 <div class="side-speed-result mono hidden" id="side-speed-result"></div>
               </article>
 
               <!-- Compact Pill Card 1: Blender Render Monitor -->
               <button type="button" class="glass-card side-pill-card" id="side-blender-card" data-blender hidden>
-                <span class="pill-icon pill-icon-amber" aria-hidden="true">◈</span>
                 <div class="pill-card-body">
                   <strong id="side-blender-title">Blender</strong>
                   <span class="side-k mono" id="side-blender-sub">No render configured</span>
@@ -208,10 +204,9 @@
 
               <!-- Compact Pill Card 2: Constellation & Quick Actions -->
               <button type="button" class="glass-card side-pill-card" id="side-constellation-card">
-                <span class="pill-icon pill-icon-mint" aria-hidden="true">⌘</span>
                 <div class="pill-card-body">
                   <strong>Mesh map</strong>
-                  <span class="side-k">Live mesh map, WoL &amp; Quick Actions</span>
+                  <span class="side-k">Check connections and wake devices</span>
                 </div>
                 <span class="chevron" aria-hidden="true">›</span>
               </button>
@@ -232,7 +227,7 @@
             </div>
             <div class="hero-actions">
               <select id="local-ai-model-select" disabled class="glass-select" aria-label="Switch local model"></select>
-              <button type="button" class="pill-btn pill-btn-mint" id="run-speedtest-btn">Run 10s speed test</button>
+              <button type="button" class="pill-btn pill-btn-mint" id="run-speedtest-btn">Run 10-second test</button>
             </div>
           </div>
 
@@ -344,7 +339,7 @@
 
           <article class="glass-card constellation-card">
             <p id="constellation-empty" class="empty-state" role="status" hidden></p>
-            <svg id="constellation-svg" class="constellation-svg" viewBox="0 0 920 540" role="img" aria-label="Animated Mesh map Map"></svg>
+            <svg id="constellation-svg" class="constellation-svg" viewBox="0 0 920 540" role="img" aria-label="Fleet mesh map"></svg>
           </article>
 
           <div class="two-col-grid">
@@ -354,7 +349,7 @@
             </article>
             <article class="glass-card" id="constellation-focus-card">
               <h2 class="card-h2" id="focus-node-title">Select a node</h2>
-              <p class="side-k" id="focus-node-sub">Tap any node in the constellation map to inspect its route and actions.</p>
+              <p class="side-k" id="focus-node-sub">Select a device on the map to see its connection and actions.</p>
               <div class="wol-toast mono hidden" id="wol-toast"></div>
             </article>
           </div>
@@ -462,7 +457,7 @@
                 <div class="card-head-row">
                   <div>
                     <h2 class="card-h2">Upload a file</h2>
-                    <p class="side-k">Chunked upload with SHA-256 verification</p>
+                    <p class="side-k">Checks each file for transfer errors.</p>
                   </div>
                   <span class="glass-badge badge-mint" id="upload-status-badge">Ready</span>
                 </div>
@@ -520,11 +515,11 @@
           <div class="stage-header">
             <div>
               <h1 class="hero-title">Screen &amp; Trackpad</h1>
-              <p class="hero-sub">Live display bridge with touch trackpad pointer control</p>
+              <p class="hero-sub">View and control the host display.</p>
             </div>
             <div class="hero-actions">
               <button type="button" class="pill-btn" id="screen-refresh-btn">Refresh</button>
-              <button type="button" class="pill-btn pill-btn-mint" id="screen-auto-btn" aria-pressed="true">Auto: ON</button>
+              <button type="button" class="pill-btn pill-btn-mint" id="screen-auto-btn" aria-pressed="true">Auto-refresh on</button>
               <a class="pill-btn hidden" id="screen-vnc-link" href="#" target="_blank" rel="noopener noreferrer">Open VNC</a>
             </div>
           </div>
@@ -550,8 +545,8 @@
                 <span class="trackpad-hint">Drag to move · Tap to click</span>
               </div>
               <div class="trackpad-btns">
-                <button type="button" class="pill-btn" id="tp-left-btn">Left Click</button>
-                <button type="button" class="pill-btn" id="tp-right-btn">Right Click</button>
+                <button type="button" class="pill-btn" id="tp-left-btn">Left click</button>
+                <button type="button" class="pill-btn" id="tp-right-btn">Right click</button>
                 <button type="button" class="pill-btn" id="tp-scroll-up">Scroll ↑</button>
                 <button type="button" class="pill-btn" id="tp-scroll-down">Scroll ↓</button>
                 <button type="button" class="pill-btn mob-only-btn" id="mob-screen-refresh-btn">Refresh Screen</button>
@@ -566,7 +561,7 @@
           <div class="stage-header">
             <div>
               <h1 class="hero-title">Services</h1>
-              <p class="hero-sub">Local service health and controls</p>
+              <p class="hero-sub">Check the status of local services.</p>
             </div>
           </div>
 
@@ -595,16 +590,21 @@
   </div>
 
 
-  <!-- Mobile bottom navigation: labeled, one-tap access to every view -->
-  <nav class="mobile-bottom-nav glass-pill" aria-label="Mobile navigation">
+  <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
     <button type="button" class="mob-nav-btn active" data-tab="connections"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>Fleet</span></button>
-    <button type="button" class="mob-nav-btn" data-tab="local-ai"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Local AI</span></button>
     <button type="button" class="mob-nav-btn" data-tab="constellation"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/></svg><span>Map</span></button>
-    <button type="button" class="mob-nav-btn" data-tab="screen" id="mob-nav-trackpad"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>Trackpad</span></button>
-    <button type="button" class="mob-nav-btn" data-tab="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Files</span></button>
+    <button type="button" class="mob-nav-btn" data-tab="screen" id="mob-nav-trackpad"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>Screen</span></button>
     <button type="button" class="mob-nav-btn" data-tab="terminal"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg><span>Terminal</span></button>
-    <button type="button" class="mob-nav-btn" data-tab="services"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Services</span></button>
-    <button type="button" class="mob-nav-btn" id="mob-bottom-search-btn" aria-haspopup="dialog" aria-controls="cmd-modal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg><span>Search</span></button>
+    <button type="button" class="mob-nav-btn" id="more-btn" popovertarget="more-tools">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+      <span>More</span>
+    </button>
+    <div id="more-tools" popover aria-label="More tools" role="group">
+      <button type="button" class="mob-nav-btn" data-tab="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Files</span></button>
+      <button type="button" class="mob-nav-btn" data-tab="local-ai"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Local AI</span></button>
+      <button type="button" class="mob-nav-btn" data-tab="services"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg><span>Services</span></button>
+      <button type="button" class="mob-nav-btn" id="mob-bottom-search-btn" aria-haspopup="dialog" aria-controls="cmd-modal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg><span>Search</span></button>
+    </div>
   </nav>
 
   <!-- ⌘K Command Palette (Desktop) / Quick-Action Bottom Sheet (Mobile) -->
@@ -618,8 +618,8 @@
       </div>
       <div class="cmd-header">
         <span id="cmd-dialog-title" class="sr-only">Meshwake Quick Actions</span>
-        <input type="text" id="cmd-filter-input" class="cmd-input" placeholder="Find a device, tool or action" autocomplete="off" aria-label="Filter quick actions" />
-        <button type="button" class="cmd-close-btn" id="cmd-close-btn" aria-label="Close">Esc</button>
+        <input type="text" id="cmd-filter-input" class="cmd-input" placeholder="Find a tool or action" autocomplete="off" aria-label="Filter quick actions" />
+        <button type="button" class="cmd-close-btn" id="cmd-close-btn" aria-label="Close">Close</button>
       </div>
       <div class="cmd-list" id="cmd-list" role="group" aria-label="Quick actions"></div>
       <div class="cmd-footer mono">

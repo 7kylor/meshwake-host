@@ -164,7 +164,7 @@ try {
   browser = await chromium.launch(launchOptions);
 
   // 1. Desktop 1440x900 @ 2x
-  const desktopCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] });
+  const desktopCtx = await browser.newContext({ colorScheme: "dark", viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await desktopCtx.newPage();
   const pageErrors = [];
   page.on("pageerror", (e) => pageErrors.push(String(e)));
@@ -203,12 +203,22 @@ try {
   assert.ok(await page.locator('[data-device-id="workstation"] [data-jump="terminal"]').isVisible());
   await assertNoHorizontalOverflow(page, "live-1440x900");
   await screenshot(page, "v21-live-1440x900.png");
-  for (const theme of ["slate", "glacier", "dusk"]) {
-    await page.waitForSelector("body.theme-" + theme);
-    if (theme !== "slate") await verifyQR(page, theme);
-    await screenshot(page, "desktop-metrics-" + theme + ".png");
-    await page.click("#theme-cycle-btn");
-  }
+  const appearance = page.getByRole("combobox", { name: "Appearance" });
+  assert.equal(await appearance.inputValue(), "system");
+  await page.waitForSelector("body.theme-slate");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForSelector("body.theme-glacier");
+  await screenshot(page, "desktop-metrics-system.png");
+  await appearance.selectOption({ label: "Light" });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForSelector("body.theme-glacier");
+  await verifyQR(page, "glacier");
+  await screenshot(page, "desktop-metrics-light.png");
+  await appearance.selectOption({ label: "Dark" });
+  await page.waitForSelector("body.theme-slate");
+  await verifyQR(page, "dark");
+  await screenshot(page, "desktop-metrics-dark.png");
+  await appearance.selectOption({ label: "System" });
   await page.click('.view-switch-btn[data-view="compact"]');
   await page.waitForSelector(".hw-row");
   await assertNoHorizontalOverflow(page, "compact-1440x900");
@@ -304,7 +314,7 @@ try {
   await page.waitForSelector("#panel-services.active");
   await page.waitForSelector("#blender-hero-card");
   assert.ok((await page.textContent("#panel-services")).includes("Blender") || (await page.textContent("#blender-project-title")).length > 0);
-  assert.ok(await page.evaluate(() => document.body.classList.contains("theme-slate")), "Services view should stay on Graphite");
+  assert.ok(await page.evaluate(() => document.body.classList.contains("theme-slate")), "Services view should stay in system dark mode");
   await assertNoHorizontalOverflow(page, "services-1440x900");
   await screenshot(page, "v2-services-blender-1440x900.png");
 
@@ -493,18 +503,27 @@ try {
   await screenshot(mPage, "v21-library-390x844.png");
   assert.ok(await mPage.locator("#demo-toggle").isVisible());
   assert.ok(await mPage.locator("#refresh-btn").isVisible());
-  for (const theme of ["slate", "glacier", "dusk"]) {
-    await mPage.waitForSelector("body.theme-" + theme);
+  async function openMobileTool(selector) {
+    if (await mPage.locator(selector).isHidden()) await mPage.click("#more-btn");
+    await mPage.click(selector);
+    assert.ok(await mPage.locator("#more-tools").isHidden());
+  }
+  const mobileAppearance = mPage.getByRole("combobox", { name: "Appearance" });
+  assert.equal(await mobileAppearance.inputValue(), "system");
+  for (const theme of ["system", "glacier", "slate"]) {
+    await mPage.waitForSelector(theme === "slate" ? "body.theme-slate" : "body.theme-glacier");
     await verifyQR(mPage, theme);
     await screenshot(mPage, "mobile-header-" + theme + ".png");
-    await mPage.click("#mob-bottom-search-btn");
+    await openMobileTool("#mob-bottom-search-btn");
     assert.ok(await mPage.getByText("Switch Theme", { exact: true }).isVisible());
     await screenshot(mPage, "mobile-palette-" + theme + ".png");
     await mPage.fill("#cmd-filter-input", "no-such-action");
     assert.ok(await mPage.getByText("No matching actions").isVisible());
-    await mPage.click("#cmd-close-btn");
-    await mPage.click("#mob-theme-btn");
+    await mPage.fill("#cmd-filter-input", "Switch Theme");
+    await mPage.getByText("Switch Theme", { exact: true }).click();
+    await mPage.waitForSelector("#cmd-modal", { state: "hidden" });
   }
+  assert.equal(await mobileAppearance.inputValue(), "system");
   await mPage.click('.view-switch-btn[data-view="live"]');
   await mPage.waitForSelector(".hw-live");
   await assertNoHorizontalOverflow(mPage, "live-390x844");
@@ -522,7 +541,7 @@ try {
   await screenshot(mPage, "v2-fleet-constellation-390x844.png");
 
   // Mobile Quick-Action bottom sheet
-  await mPage.click("#mob-bottom-search-btn");
+  await openMobileTool("#mob-bottom-search-btn");
   await mPage.waitForSelector("#cmd-modal:not(.hidden)");
   await mPage.waitForSelector("#cmd-sheet");
   await assertNoHorizontalOverflow(mPage, "action-sheet-390x844");
@@ -531,7 +550,7 @@ try {
   await mPage.waitForSelector("#cmd-modal", { state: "hidden" });
 
   // Mobile Action Sheet -> jump to Terminal with floating modifier bar
-  await mPage.click("#mob-bottom-search-btn");
+  await openMobileTool("#mob-bottom-search-btn");
   await mPage.waitForSelector("#cmd-modal:not(.hidden)");
   await mPage.fill("#cmd-filter-input", "terminal");
   await mPage.keyboard.press("Enter");
@@ -545,7 +564,7 @@ try {
   await screenshot(mPage, "v2-terminal-modbar-390x844.png");
 
   // Mobile Action Sheet -> jump to Screen & Touch Trackpad
-  await mPage.click("#mob-bottom-search-btn");
+  await openMobileTool("#mob-bottom-search-btn");
   await mPage.waitForSelector("#cmd-modal:not(.hidden)");
   await mPage.fill("#cmd-filter-input", "trackpad");
   await mPage.keyboard.press("Enter");
@@ -557,7 +576,7 @@ try {
   await screenshot(mPage, "v2-screen-trackpad-390x844.png");
 
   for (const tab of ["connections", "local-ai", "constellation", "terminal", "files", "screen", "services"]) {
-    await mPage.click('.mobile-bottom-nav [data-tab="' + tab + '"]');
+    await openMobileTool('.mobile-bottom-nav [data-tab="' + tab + '"]');
     if (tab === "files") {
       // Both requests can add rows after the initial scroll to the bottom.
       await mPage.waitForSelector("#files-list .file-row");

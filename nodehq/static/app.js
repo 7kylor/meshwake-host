@@ -8,8 +8,6 @@ const state = {
   serverDemo: false,
   readOnly: false,
   demo: null,
-  themes: ["theme-slate", "theme-glacier", "theme-dusk"],
-  themeIdx: 0,
   ws: null,
   activeSession: "local-ai",
   armedMods: new Set(),
@@ -96,11 +94,6 @@ function apiUrl(path) {
   return path + sep + "demo=" + (state.demo ? "1" : "0");
 }
 
-function updateClocks() {
-  const s = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-  if (qs("top-clock")) qs("top-clock").textContent = s;
-}
-
 function syncDemoUI() {
   const btn = qs("demo-toggle");
   const disconnected = state.demo === null || requestErrors.has("/api/fleet") ||
@@ -144,27 +137,31 @@ window.addEventListener("resize", () => {
   }, 120);
 });
 
-function applyTheme(index) {
-  document.body.classList.remove(...state.themes);
-  state.themeIdx = index;
-  document.body.classList.add(state.themes[index]);
-  document.querySelector('meta[name="theme-color"]').content = index === 1 ? "#F5F3ED" : "#121315";
-  const label = "Switch theme. Current theme " + ["Graphite", "Bone", "Dusk"][index];
-  for (const id of ["theme-cycle-btn", "mob-theme-btn"]) {
-    qs(id).title = label;
-    qs(id).setAttribute("aria-label", label);
-  }
-}
+const darkMode = window.matchMedia("(prefers-color-scheme: dark)");
 
-function cycleTheme() {
-  applyTheme((state.themeIdx + 1) % state.themes.length);
-  try { localStorage.setItem("meshwake-theme", state.themes[state.themeIdx]); } catch { /* Private session. */ }
+function applyTheme() {
+  const theme = qs("appearance").value;
+  const dark = theme === "system" ? darkMode.matches : theme === "theme-slate";
+  document.body.classList.toggle("theme-slate", dark);
+  document.body.classList.toggle("theme-glacier", !dark);
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue("--page").trim();
   if (state.lastLocalAI) {
     renderMintSpark(qs("side-spark-gen"), state.lastLocalAI.history || []);
     const perf = state.lastLocalAI.performance || {};
     renderHistoryChart(state.lastLocalAI.history || [], perf.baseline_tps);
   }
   if (state.lastTopology) renderTopology(state.lastTopology);
+}
+
+function saveTheme() {
+  applyTheme();
+  try { localStorage.setItem("meshwake-theme", qs("appearance").value); } catch { /* Private session. */ }
+}
+
+function cycleTheme() {
+  const appearance = qs("appearance");
+  appearance.selectedIndex = (appearance.selectedIndex + 1) % appearance.length;
+  saveTheme();
 }
 
 let syncClipboardVisibility;
@@ -194,7 +191,7 @@ function switchTab(tabName) {
   if (tabName === "services") fetchServices();
 }
 
-/* ---------- CONNECTIONS HOME (Apple Liquid Glass Squircle Cards) ---------- */
+/* ---------- Fleet ---------- */
 function dotClassFor(status) {
   if (status === "online") return "dot-green";
   if (status === "idle" || status === "degraded") return "dot-amber";
@@ -268,10 +265,10 @@ function libraryCard(d, starred) {
     '<div class="hw-card-top">' +
     '<span class="hw-status-pill"><span class="status-dot ' + dotCls + '"></span><span>' + escapeHtml(statusTxt) + "</span></span>" +
     '<span class="hw-top-actions">' + qrButton(d) + starButton(d, starred) +
-    '<button type="button" class="hw-dots-btn" data-menu-device="' + escapeHtml(d.id) + '" aria-label="Device options">•••</button></span>' +
+    '<button type="button" class="hw-dots-btn" data-menu-device="' + escapeHtml(d.id) + '" aria-label="Options for ' + escapeHtml(d.name) + '">•••</button></span>' +
     "</div>" +
     '<div class="hw-visual-wrap">' +
-    '<img class="hw-img" src="' + escapeHtml(safeUrl(d.image, "/static/devices/mini-pc.png")) + '" alt="' + escapeHtml(d.name) + '" loading="eager" />' +
+    '<img class="hw-img" src="' + escapeHtml(safeUrl(d.image, "/static/devices/mini-pc.png")) + '" alt="" loading="eager" />' +
     "</div>" +
     '<div class="hw-card-bottom">' +
     '<h2 class="hw-name">' + escapeHtml(d.name) + "</h2>" +
@@ -391,7 +388,7 @@ function renderFleet(data) {
   const devices = [...(data.devices || [])];
   const awake = devices.filter(d => d.status === "online").length;
   qs("connections-sub").textContent = devices.length
-    ? awake + " of " + devices.length + " online" + (state.demo ? " · Sample fleet" : "")
+    ? awake + " of " + devices.length + " online"
     : "No devices connected";
   const starred = (d) => stars.includes(d.id);
   const primary = devices.filter((d) => d.tier !== "other" || starred(d));
@@ -408,7 +405,7 @@ function renderFleet(data) {
   if (other.length) {
     const open = localStorage.getItem("nodehq-other-open") === "1";
     html += '<section class="other-nodes' + (open ? " open" : "") + '" id="other-nodes">' +
-      '<button type="button" class="other-toggle glass-pill" id="other-nodes-toggle" aria-expanded="' + (open ? "true" : "false") + '">Other Tailnet Nodes <span>' + other.length + "</span></button>" +
+      '<button type="button" class="other-toggle glass-pill" id="other-nodes-toggle" aria-expanded="' + (open ? "true" : "false") + '">Other devices <span>' + other.length + "</span></button>" +
       '<div class="other-grid"' + (open ? "" : " hidden") + ">" + other.map(paint).join("") + "</div></section>";
   }
   if ((!state.demo && data.notice) || !devices.length) {
@@ -1422,7 +1419,7 @@ function setScreenEnabled(enabled) {
   }
   qs("trackpad-feedback").textContent = enabled ? "Ready" : "Disabled";
   qs("trackpad-surface").setAttribute("aria-disabled", String(!enabled));
-  qs("screen-auto-btn").textContent = enabled && state.screenAuto ? "Auto: ON" : "Auto: OFF";
+  qs("screen-auto-btn").textContent = enabled && state.screenAuto ? "Auto-refresh on" : "Auto-refresh off";
   qs("screen-auto-btn").setAttribute("aria-pressed", String(enabled && state.screenAuto));
   for (const id of ["screen-refresh-btn", "mob-screen-refresh-btn", "screen-auto-btn", "tp-left-btn", "tp-right-btn", "tp-scroll-up", "tp-scroll-down"]) {
     qs(id).disabled = !enabled;
@@ -1610,11 +1607,11 @@ function focusConstellationNode(deviceId) {
 }
 
 const DEVICE_TAB_INFO = {
-  "local-ai": { title: "Live Local AI", sub: "Generation speed and estimated 24h savings" },
+  "local-ai": { title: "Live Local AI", sub: "Check speed and estimated daily savings" },
   terminal: { title: "Host Terminal", sub: "Open a session on the Meshwake host" },
   files: { title: "Host Files & Clipboard", sub: "Open the Meshwake host’s share" },
-  screen: { title: "Screen & Trackpad", sub: "Live display & touch pointer bridge" },
-  services: { title: "Services", sub: "Local service health and controls" },
+  screen: { title: "Screen & Trackpad", sub: "View and control the host display" },
+  services: { title: "Services", sub: "Check local services" },
 };
 
 function deviceKind(d) {
@@ -1637,7 +1634,7 @@ function getDeviceActions(d) {
   if (d.wol_eligible && !state.readOnly) {
     items.push({
       title: "Wake " + d.name + " (Wake-on-LAN)",
-      sub: "Send allowlisted magic packet to " + d.name,
+      sub: "Send a wake request to " + d.name,
       category: "WoL",
       run: () => { switchTab("constellation"); triggerWoL(d.wol_id || d.id); },
     });
@@ -1663,7 +1660,7 @@ function getDeviceActions(d) {
   const starred = readStars().includes(d.id);
   items.push({
     title: (starred ? "Unstar " : "Star ") + d.name,
-    sub: starred ? "Remove from starred devices" : "Pin to the top of Connections",
+    sub: starred ? "Remove from starred devices" : "Pin to the top of Fleet",
     category: "Star",
     run: () => { const now = toggleStar(d.id); showDeckToast((now ? "Starred " : "Unstarred ") + d.name); },
   });
@@ -1678,7 +1675,7 @@ function setDeviceMenuHeader(d) {
     head.classList.add("hidden");
     qs("cmd-sheet").classList.remove("device-scoped");
     if (title) title.textContent = "Meshwake Quick Actions";
-    qs("cmd-filter-input").placeholder = "Search devices, views, or actions...";
+    qs("cmd-filter-input").placeholder = "Find a tool or action";
     return;
   }
   const status = d.status_label || d.status || "";
@@ -1717,23 +1714,23 @@ function focusCmdInput() {
 
 function getQuickActions() {
   const actions = [
-    { title: "Jump to Screen & Trackpad", sub: "Live display & touch pointer bridge", category: "View", run: () => switchTab("screen") },
-    ...(state.readOnly ? [] : [{ title: "Run Local AI Throughput Test", sub: "Benchmark active model tok/s & draft accept", category: "Local AI", run: () => { switchTab("local-ai"); runSpeedTest(); } }]),
-    { title: "Jump to Connections Home", sub: "Fleet overview & quick controls", category: "View", run: () => switchTab("connections") },
-    { title: "Jump to Live Local AI Dashboard", sub: "Generation speed and estimated 24h savings", category: "View", run: () => switchTab("local-ai") },
-    { title: "Jump to Tailnet Constellation Map", sub: "Direct vs DERP links & ping sparklines", category: "View", run: () => switchTab("constellation") },
+    { title: "Screen and trackpad", sub: "View and control the host display", category: "View", run: () => switchTab("screen") },
+    ...(state.readOnly ? [] : [{ title: "Run Local AI speed test", sub: "Measure generation speed for 10 seconds", category: "Local AI", run: () => { switchTab("local-ai"); runSpeedTest(); } }]),
+    { title: "Fleet", sub: "Check devices and active jobs", category: "View", run: () => switchTab("connections") },
+    { title: "Local AI", sub: "Check speed and estimated daily savings", category: "View", run: () => switchTab("local-ai") },
+    { title: "Mesh map", sub: "Check connections and latency", category: "View", run: () => switchTab("constellation") },
     ...fleetDevices().filter((d) => d.wol_eligible && !state.readOnly).map((d) => ({
       title: "Wake " + d.name + " (Wake-on-LAN)",
-      sub: "Send allowlisted magic packet to " + d.name,
+      sub: "Send a wake request to " + d.name,
       category: "WoL",
       run: () => { switchTab("constellation"); triggerWoL(d.wol_id || d.id); },
     })),
-    { title: "Jump to Files & Clipboard", sub: "SHA-256 chunked upload & clipboard sync", category: "Files", run: () => switchTab("files") },
-    { title: "Jump to Terminal & tmux", sub: "WebSocket session with touch modifier bar", category: "View", run: () => switchTab("terminal") },
-    { title: "Jump to Services", sub: "Local service health and controls", category: "View", run: () => switchTab("services") },
-    { title: "Switch Theme", sub: "Cycle Glacier, Slate and Dusk", category: "View", run: cycleTheme },
-    { title: "Refresh", sub: "Reload the Connections overview", category: "View", run: () => switchTab("connections") },
-    ...state.serverDemo ? [] : [{ title: state.demo ? "Switch to Live Mode" : "Switch to Demo Mode", sub: "Toggle simulated Demo vs live host", category: "Mode", run: () => setDemoMode(!state.demo) }],
+    { title: "Files and clipboard", sub: "Transfer files and share text", category: "Files", run: () => switchTab("files") },
+    { title: "Terminal", sub: "Open a host session or attach to tmux", category: "View", run: () => switchTab("terminal") },
+    { title: "Services", sub: "Check local services", category: "View", run: () => switchTab("services") },
+    { title: "Switch Theme", sub: "Cycle system, light and dark appearance", category: "View", run: cycleTheme },
+    { title: "Refresh", sub: "Refresh device and job status", category: "View", run: () => switchTab("connections") },
+    ...state.serverDemo ? [] : [{ title: state.demo ? "Switch to Live Mode" : "Switch to Demo Mode", sub: "Switch between the sample fleet and your devices", category: "Mode", run: () => setDemoMode(!state.demo) }],
   ];
   return state.localAIHidden ? actions.filter((a) => !/Local AI/.test(a.title)) : actions;
 }
@@ -1791,7 +1788,13 @@ async function setDemoMode(demo) {
 async function init() {
   let theme;
   try { theme = localStorage.getItem("meshwake-theme"); } catch { /* Private session. */ }
-  applyTheme(Math.max(0, state.themes.indexOf(theme)));
+  const appearance = qs("appearance");
+  if ([...appearance.options].some(option => option.value === theme)) appearance.value = theme;
+  applyTheme();
+  appearance.addEventListener("change", saveTheme);
+  darkMode.addEventListener("change", () => {
+    if (appearance.value === "system") applyTheme();
+  });
   qs("connection-retry").addEventListener("click", () => location.reload());
   try {
     const meta = await apiFetch("/api/meta");
@@ -1830,9 +1833,9 @@ async function init() {
     return;
   }
   syncDemoUI();
-  updateClocks();
-  setInterval(updateClocks, 15000);
 
+  // Older browsers keep all eight navigation buttons in the tab bar.
+  qs("more-tools").addEventListener("click", () => qs("more-tools").hidePopover?.(), { capture: true });
   document.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
   qs("fleet-grid").addEventListener("click", (e) => {
     const trigger = e.target.closest(".hw-qr");
@@ -1844,11 +1847,13 @@ async function init() {
   qs("demo-toggle").addEventListener("click", () => setDemoMode(!state.demo));
   qs("switch-to-demo-btn").addEventListener("click", () => setDemoMode(true));
 
-  qs("theme-cycle-btn").addEventListener("click", cycleTheme);
-  qs("mob-theme-btn").addEventListener("click", cycleTheme);
-  qs("quick-upload-btn").addEventListener("click", () => switchTab("files"));
+  qs("quick-upload-btn").addEventListener("click", () => {
+    switchTab("files");
+    const picker = qs("nodehq-file-input");
+    picker.scrollIntoView({ block: "center" });
+    picker.focus({ preventScroll: true });
+  });
   qs("side-open-local-ai").addEventListener("click", () => switchTab("local-ai"));
-  qs("side-refresh-btn").addEventListener("click", () => { fetchFleet(); fetchLocalAI(); fetchServices(); fetchJobs(); });
   document.querySelectorAll(".view-switch-btn").forEach((btn) => {
     btn.addEventListener("click", () => setView(btn.dataset.view));
   });
@@ -1991,7 +1996,7 @@ async function init() {
   qs("screen-refresh-btn").addEventListener("click", refreshScreenFrame);
   qs("screen-auto-btn").addEventListener("click", () => {
     state.screenAuto = !state.screenAuto;
-    qs("screen-auto-btn").textContent = state.screenAuto ? "Auto: ON" : "Auto: OFF";
+    qs("screen-auto-btn").textContent = state.screenAuto ? "Auto-refresh on" : "Auto-refresh off";
     qs("screen-auto-btn").setAttribute("aria-pressed", state.screenAuto ? "true" : "false");
   });
   const tp = qs("trackpad-surface");

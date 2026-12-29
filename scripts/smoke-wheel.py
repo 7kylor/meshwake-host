@@ -56,7 +56,7 @@ def main() -> None:
             raise RuntimeError("NodeHQ did not start")
         with urlopen(url + "/", timeout=5) as response:
             assert b"Meshwake" in response.read()
-        for asset in ("Heading.ttf", "OFL.txt", "app.js", "qr.js", "sha256.js", "styles.css", "devices/ipad.png", "wallpapers/glacier-blue.jpg"):
+        for asset in ("Heading.ttf", "OFL.txt", "app.js", "qr.js", "sha256.js", "styles.css", "devices/ipad.png", "icon-192.png"):
             with urlopen(url + "/static/" + asset, timeout=5) as response:
                 assert response.status == 200 and response.read(1)
         for headers in ({"Tailscale-User-Login": "test@example.invalid"}, {"Host": "node.example.ts.net"}):
